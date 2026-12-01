@@ -6444,6 +6444,15 @@ function incTSV(t, ym){
   L.push(`최종 인센 수업횟수\t\t${t.final}`);
   return L.join("\n");
 }
+// 선생님은 자기 줄만: 직원 계정의 '스케줄 이름'(없으면 이름)으로 찾음. 이 기기에서 고른 이름은 쓰지 않음(다른 사람 이름을 고를 수 있어서)
+const incSeeAll = b => isMgr(b);
+function incMine(t){
+  const a = normName(t), sn = normName(state.member?.scheduleName), nm = normName(state.member?.name);
+  if (!a) return false;
+  if (sn) return a === sn;
+  return !!nm && (a === nm || a.includes(nm) || nm.includes(a));
+}
+const incVisible = (b, R) => incSeeAll(b) ? R.teachers : R.teachers.filter(t => incMine(t.teacher));
 function incentiveHTML(bs){
   const S = state.inc ||= { ym: prevYm(ymOf(todayISO())), b: "", t: "" };
   const opts = bs.filter(b => BRANCH_KEYS.includes(b));
@@ -6451,14 +6460,16 @@ function incentiveHTML(bs){
   const b = S.b = opts.includes(S.b) ? S.b : opts[0], ym = S.ym, [y, m] = ym.split("-").map(Number);
   const linked = link[b]?.status === "ok", cache = incCache[`${b}|${ym}`];
   if (linked && (!cache || cache.status === "off")) setTimeout(() => incLoad(b, ym), 0);
-  const R = incReport(b, ym);
-  const head = `<section class="card"><h2>월간 인센티브 <span class="sub">선생님별 수업횟수 점검</span></h2>
+  const R = incReport(b, ym), all = incSeeAll(b);
+  if (!R.missing) { R.teachers = incVisible(b, R); if (!all) { R.unknown = []; if (R.teachers.length === 1) S.t = R.teachers[0].teacher; } }
+  const head = `<section class="card"><h2>월간 인센티브 <span class="sub">${all ? "선생님별 수업횟수 점검" : "내 수업횟수 점검 · 다른 선생님 것은 안 보여요"}</span></h2>
     <div class="inc-bar">${opts.length > 1 ? opts.map(x => `<button type="button" class="inc-pill ${x === b ? "on" : ""}" data-act="inc-b" data-v="${x}">${esc(SHORT[x])}</button>`).join("") : ""}
       <span class="inc-m"><button type="button" class="btn btn-ghost btn-sm" data-act="inc-m" data-v="-1">◀</button><b>${y}년 ${m}월</b><button type="button" class="btn btn-ghost btn-sm" data-act="inc-m" data-v="1">▶</button></span></div>`;
   if (R.missing) return head + `<p class="hint">${esc(BRANCHES[b])}의 ${m}월 명단 기록이 없어요. 원생 명단은 올린 날 기준 최근 3개월을 계산해 둬요. ${m}월이 들어가게 원생 명단을 다시 올려 주세요.</p></section>`;
   const schNote = !linked ? `<p class="hint warn-t">반이동·연장·샘플은 스케줄 매니저 기록이라 연결해야 나와요. ${linkable() ? `<button type="button" class="linkish" data-act="link-all">앱 연결하기</button>` : ""}</p>`
     : !cache || cache.status === "loading" ? `<p class="hint">스케줄 매니저 기록을 읽는 중…</p>`
     : cache.status === "error" ? `<p class="hint warn-t">스케줄 매니저 기록을 못 읽었어요: ${esc(cache.msg || "")} <button type="button" class="linkish" data-act="inc-reload">다시 읽기</button></p>` : "";
+  if (!all && !R.teachers.length) return head + schNote + `<p class="hint">${state.member?.scheduleName || state.member?.name ? `${esc(m)}월 기록에서 <b>${esc(state.member?.scheduleName || state.member?.name)}</b> 선생님을 찾지 못했어요.` : "내 이름을 찾지 못했어요."} 스케줄 매니저 시간표의 이름과 직원 계정의 '스케줄 이름'이 같아야 해요. 원장님이나 대표에게 맞춰 달라고 해 주세요.</p></section>`;
   const num = v => `<td class="num">${v}</td>`;
   const table = `<div class="tbl-wrap"><table class="ttable"><thead><tr><th>선생님</th><th class="num">총인원</th><th class="num">신규</th><th class="num">휴원</th><th class="num">퇴원</th><th class="num">이동↘</th><th class="num">이동↗</th><th class="num">연장</th><th class="num">샘플</th><th class="num">최종</th></tr></thead><tbody>
     ${R.teachers.map(t => `<tr class="inc-row ${S.t === t.teacher ? "on" : ""}" data-act="inc-t" data-v="${esc(t.teacher)}"><td><b>${esc(t.teacher)}</b>${t.checks ? ` <span class="warn">확인 ${t.checks}</span>` : ""}</td>${num(t.total)}${num(t.newL.length)}${num(t.leave)}${num(t.left)}${num(t.outL.length)}${num(t.inL.length)}${num(t.extL.length)}${num(t.samples)}${num(`<b>${t.final}</b>`)}</tr>`).join("")}
@@ -6477,12 +6488,12 @@ function incentiveHTML(bs){
   const unk = R.unknown.length ? `<div class="inc-unk"><b>반을 알 수 없어 계산에서 뺀 기록 ${R.unknown.length}건</b> — 직접 확인해 주세요<br>${R.unknown.map(u => `${+u.d.slice(5, 7)}/${+u.d.slice(8)} ${esc(u.what)} · ${esc(u.name)}`).join("<br>")}</div>` : "";
   return head + schNote + table + detail + unk + `
     <p class="hint small" style="margin-top:10px">수업 횟수 = 그 달 반 요일 중 시작일~종료일 사이 날짜 수 · 결석도 수업으로 셈 · 공휴일·원 휴가는 뺌 · 휴원은 스케줄 매니저 '휴원일' 표시 전날까지 (표시가 없으면 확인 필요) · 반이동·연장·샘플은 스케줄 매니저 기록</p>
-    <div class="inc-acts"><button type="button" class="btn btn-primary btn-sm" data-act="inc-copy" data-v="" ${R.teachers.length ? "" : "disabled"}>${esc(SHORT[b])} 전체 선생님 복사 (엑셀용)</button></div></section>`;
+    <div class="inc-acts"><button type="button" class="btn btn-primary btn-sm" data-act="inc-copy" data-v="" ${R.teachers.length ? "" : "disabled"}>${all ? `${esc(SHORT[b])} 전체 선생님 복사 (엑셀용)` : "내 인센티브 복사 (엑셀용)"}</button></div></section>`;
 }
 async function incCopy(teacher){
   const S = state.inc, b = S.b;
   const R = incReport(b, S.ym); if (R.missing) return;
-  const list = teacher ? R.teachers.filter(t => t.teacher === teacher) : R.teachers;
+  const vis = incVisible(b, R), list = teacher ? vis.filter(t => t.teacher === teacher) : vis;
   const text = list.map(t => incTSV(t, S.ym)).join("\n\n");
   try { await navigator.clipboard.writeText(text); toast("복사했어요. 엑셀이나 시트에 붙여 넣으면 칸이 나뉘어 들어가요."); } catch { toast("복사하지 못했어요. 브라우저 권한을 확인해 주세요."); }
 }
