@@ -6380,7 +6380,7 @@ const expNum = v => Math.max(0, Math.round(+String(v ?? "").replace(/[^\d.]/g, "
 const expWon = n => (+n || 0).toLocaleString("ko-KR");
 function expSums(x){
   const meals = x?.meals || [];
-  const s = { people: meals.reduce((a, r) => a + expNum(r.n), 0), meal: meals.reduce((a, r) => a + (r.payer ? 0 : expNum(r.amt)), 0),
+  const s = { people: meals.reduce((a, r) => a + (r.payer ? 0 : expNum(r.n)), 0), meal: meals.reduce((a, r) => a + (r.payer ? 0 : expNum(r.amt)), 0),
     mat: (x?.mats || []).reduce((a, r) => a + expNum(r.amt), 0), etc: (x?.etc || []).reduce((a, r) => a + expNum(r.amt), 0),
     paidPeople: meals.reduce((a, r) => a + (r.payer ? 0 : expNum(r.n)), 0) };   // 원에서 낸 식사 인원 (대표님·이사님 결제는 뺌)
   s.total = s.meal + s.mat + s.etc;
@@ -6446,7 +6446,7 @@ function expensePageHTML(){
       <button type="button" class="btn btn-ghost btn-sm" data-act="exp-copy">엑셀용 복사</button></div>
     ${meta ? `<p class="hint small">${meta}</p>` : ""}
     <div class="exp-grid">
-      <div class="exp-sec"><h4>식대 <small>대표님·이사님이 결제한 건 인원만 세고 금액 합계에서 빠져요</small></h4>
+      <div class="exp-sec"><h4>식대 <small>대표님·이사님이 결제한 식사는 인원·금액 합계에서 모두 빠져요</small></h4>
         <div class="tbl-wrap"><table class="exp-t"><thead><tr><th>No.</th><th>날짜</th><th>내용</th><th>인원</th><th>결제</th><th>금액</th><th class="num">1인당</th><th></th></tr></thead><tbody>${mealRows}</tbody>
           <tfoot><tr><td colspan="3">식대 합계</td><td class="num" id="exp-s-people">${sm.people}명</td><td></td><td class="num" id="exp-s-meal">${expWon(sm.meal)}</td><td class="num exp-ph" id="exp-s-perhead">${sm.perHead ? expWon(sm.perHead) : ""}</td><td></td></tr></tfoot></table></div>${add("meals")}</div>
       <div class="exp-side">
@@ -6454,7 +6454,7 @@ function expensePageHTML(){
           <tfoot><tr><td colspan="2">재료비 합계</td><td class="num" id="exp-s-mat">${expWon(sm.mat)}</td><td></td></tr></tfoot></table></div>${add("mats")}</div>
         <div class="exp-sec"><h4>기타</h4><div class="tbl-wrap"><table class="exp-t"><thead><tr><th>No.</th><th>내용</th><th>금액</th><th></th></tr></thead><tbody>${simpleRows("etc")}</tbody>
           <tfoot><tr><td colspan="2">기타 합계</td><td class="num" id="exp-s-etc">${expWon(sm.etc)}</td><td></td></tr></tfoot></table></div>${add("etc")}</div>
-        <div class="exp-sum"><div class="exp-total">최종금액 <b id="exp-s-total">${expWon(sm.total)}</b>원<small>식대 ${expWon(sm.meal)} + 재료비 ${expWon(sm.mat)} + 기타 ${expWon(sm.etc)}</small><small id="exp-s-ph2">1인당 식대 ${sm.perHead ? `${expWon(sm.perHead)}원` : "-"} (원 결제 ${sm.paidPeople}명 기준)</small></div>
+        <div class="exp-sum"><div class="exp-total">최종금액 <b id="exp-s-total">${expWon(sm.total)}</b>원<small>식대 ${expWon(sm.meal)} + 재료비 ${expWon(sm.mat)} + 기타 ${expWon(sm.etc)}</small><small id="exp-s-ph2">1인당 식대 ${sm.perHead ? `${expWon(sm.perHead)}원` : "-"} (${sm.paidPeople}명 기준)</small></div>
         <label class="exp-note">메모 (선택)<textarea data-exp="note|0|note" data-fk="exp-note" rows="2" ${locked ? "disabled" : ""} placeholder="대표님께 남길 말">${esc(d.note || "")}</textarea></label></div>
       </div>
     </div>
@@ -6463,7 +6463,7 @@ function expensePageHTML(){
 }
 function expUpdateSums(){
   const sm = expSums(state.exp?.draft), set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-  set("exp-s-perhead", sm.perHead ? expWon(sm.perHead) : ""); set("exp-s-ph2", `1인당 식대 ${sm.perHead ? `${expWon(sm.perHead)}원` : "-"} (원 결제 ${sm.paidPeople}명 기준)`);
+  set("exp-s-perhead", sm.perHead ? expWon(sm.perHead) : ""); set("exp-s-ph2", `1인당 식대 ${sm.perHead ? `${expWon(sm.perHead)}원` : "-"} (${sm.paidPeople}명 기준)`);
   (state.exp?.draft?.meals || []).forEach((r, i) => { const c = $("view").querySelector(`[data-ph="${i}"]`); if (c) c.textContent = !r.payer && expNum(r.n) && expNum(r.amt) ? expWon(Math.round(expNum(r.amt) / expNum(r.n))) : ""; });
   set("exp-s-people", `${sm.people}명`); set("exp-s-meal", expWon(sm.meal)); set("exp-s-mat", expWon(sm.mat)); set("exp-s-etc", expWon(sm.etc)); set("exp-s-total", expWon(sm.total));
 }
