@@ -903,6 +903,24 @@
   .ttable .num{text-align:right}
   .ttable .warn{color:var(--s-critical);font-weight:700}
   .ttable .barc{width:18%;min-width:70px}
+  /* 월간 인센티브 */
+  .inc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+  .inc-pill{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:999px;padding:5px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .inc-pill.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .inc-m{display:inline-flex;align-items:center;gap:8px;margin-left:auto}.inc-m b{font-variant-numeric:tabular-nums}
+  .inc-row{cursor:pointer}.inc-row:hover td,.inc-row.on td{background:#FFF8E6}
+  .ttable td.num,.inc-d{font-variant-numeric:tabular-nums}
+  .inc-det{border-top:2px solid var(--line);margin-top:16px;padding-top:12px}
+  .inc-dh{display:flex;align-items:center;justify-content:space-between;gap:8px}.inc-dh h3{margin:0;font-size:16px;color:var(--ink)}
+  .inc-h{font-size:13px;font-weight:800;color:var(--ink);margin:16px 0 4px}.inc-h small{font-weight:600;color:var(--text-sub)}
+  .inc-l td{white-space:normal;vertical-align:top}.inc-i{width:24px;color:var(--text-sub)}.inc-d{color:var(--text-sub);font-size:12px}
+  .inc-k{display:inline!important;color:var(--text-sub)}.inc-n{color:var(--text-sub)}
+  .inc-l .warn{display:block;color:var(--s-critical);font-weight:700;font-size:11px}
+  .inc-f{margin-top:16px;padding:12px 14px;background:var(--bg);border-radius:8px;font-size:13px;font-variant-numeric:tabular-nums}.inc-f b{font-size:17px;color:var(--ink)}
+  .inc-unk{margin-top:12px;padding:10px 12px;border:1px solid var(--s-critical);border-radius:8px;font-size:12px;line-height:1.7}.inc-unk b{color:var(--s-critical)}
+  .warn-t{color:var(--s-critical)}
+  .inc-acts{margin-top:12px;display:flex;justify-content:flex-end}
+  .ttable .warn{color:var(--s-critical);font-weight:700}
   .ttable td small{display:block;font-size:11px;font-weight:600;margin-top:2px}
   .ttable .mut{color:var(--text-sub)}
   .ttable .sep{border-left:1px solid var(--line);padding-left:12px}
@@ -4577,6 +4595,11 @@ $("view").addEventListener("click", e => {
     case "notice-edit": { const nt = state.notices.find(x => x.id === id); if (nt && canEditPost(nt)) noticeForm(nt); break; }
     case "notice-open": state.openNotice = id; goTab("home"); break;
     case "link-all": linkAll(); break;
+    case "inc-b": state.inc.b = el.dataset.v; state.inc.t = ""; renderView({ keepFocus:true }); break;
+    case "inc-m": { const [y, m] = state.inc.ym.split("-").map(Number), d = new Date(y, m - 1 + +el.dataset.v, 1); state.inc.ym = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; renderView({ keepFocus:true }); break; }
+    case "inc-t": state.inc.t = state.inc.t === el.dataset.v ? "" : el.dataset.v; renderView({ keepFocus:true }); break;
+    case "inc-reload": { const b = state.inc.b || visBranches().filter(x => BRANCH_KEYS.includes(x))[0]; delete incCache[`${b}|${state.inc.ym}`]; renderView({ keepFocus:true }); break; }
+    case "inc-copy": incCopy(el.dataset.v); break;
     case "sched-me": store.set(schedNameKey(), el.dataset.v); toast(`'${el.dataset.v}' 반을 내 수업으로 볼게요.`); renderView({ keepFocus:true }); break;
     case "hc-edit": case "hc-reset": case "hc-add": case "hc-rm": case "hc-w": case "hc-h": case "hc-mv": homeAct(act, el); break;
     case "home-notice": state.openNotice = id; renderView(); { const n = $("view").querySelector(`.notice-card [data-fk="n-${id}"]`); n?.scrollIntoView({ block:"nearest", behavior:"smooth" }); n?.focus({ preventScroll:true }); } break;
@@ -5346,7 +5369,8 @@ function parseClass(s){
   s = String(s || ""); const parts = [...s.matchAll(/\(([^)]*)\)/g)].map(m => m[1].trim());
   const slot = parts.find(p => /^[월화수목금토일]/.test(p)) || "";
   const tm = slot.match(/(\d{1,2}):(\d{2})/);
-  return { teacher: parts.find(p => p && p !== slot && !/^\d/.test(p)) || "", day: slot.charAt(0) || "", hour: tm ? +tm[1] : null };
+  return { teacher: parts.find(p => p && p !== slot && !/^\d/.test(p)) || "", day: slot.charAt(0) || "", hour: tm ? +tm[1] : null,
+    time: tm ? `${pad2(+tm[1])}:${tm[2]}` : "", room: s.split("(")[0].trim() };
 }
 /* 시트(2차원 배열) → 원생 목록. 머리글 줄은 위 10줄 안에서 '상태'가 있는 줄을 찾음 */
 function rowsFromSheet(aoa){
@@ -5361,7 +5385,7 @@ function rowsFromSheet(aoa){
     const g = k => col[k] == null ? "" : (r[col[k]] ?? "");
     const c = parseClass(g("cls"));
     return { center: String(g("center")).trim(), name: String(g("name")).trim(), group: String(g("group")).trim(),
-      status: String(g("status")).replace(/\s/g, ""), cls: String(g("cls")).trim(), teacher: c.teacher, day: c.day, hour: c.hour,
+      status: String(g("status")).replace(/\s/g, ""), cls: String(g("cls")).trim(), teacher: c.teacher, day: c.day, hour: c.hour, time: c.time, room: c.room,
       reg: toISO(g("reg")), start: toISO(g("start")), end: toISO(g("end")), unpaid: unpaidAmt(g("unpaid")), last: toISO(g("last")),
       age: (m => m ? +m[0] : null)(String(g("age")).match(/\d+/)), due: toISO(g("due")) };
   });
@@ -5583,7 +5607,7 @@ function lmsPreview(files){
         hist[ymOf(base)] = { enrolled: c.enrolled, rest: c.rest, waiting: c.waiting, unpaid: c.unpaid, base };
         Object.keys(hist).sort().slice(0, -24).forEach(k => delete hist[k]);
         await DB.set("kpi", b, { ...pub, hist, ...meta });
-        await DB.set("kpiPriv", b, { ...priv, ...meta });
+        await DB.set("kpiPriv", b, { ...priv, inc: incSnapshot(list, base), ...meta });   // 인센티브 점검용 명단(대표만 읽음)
         n++;
       }
       if (!n) return formErr("적용할 수 있는 원이 없어요.");
@@ -6251,7 +6275,7 @@ function kpiPageHTML(){
   <section class="card tcard">${counselHTML()}</section>
   <section class="card"><h2>연령별 현황 <span class="sub">지금 재원생, ${snaps.length > 1 ? "원 합계, " : ""}자라다 시스템 '나이' 기준</span></h2>${ageHTML(snaps)}</section>
 
-  ${state.isAdmin ? adminRowsHTML(bs) : ""}`;
+  ${state.isAdmin ? adminRowsHTML(bs) + incentiveHTML(bs) : ""}`;
 }
 
 /* 대표 전용: 매출 · HR */
@@ -6287,6 +6311,182 @@ function revChart(r, labels, big){
       data-tip="${esc(`${lb}\n올해 ${r.cur[i] != null ? won(r.cur[i]) : "-"}${r.ly[i] != null ? `\n작년 ${won(r.ly[i])}${r.cur[i] != null && r.ly[i] ? ` (${r.cur[i] >= r.ly[i] ? "+" : ""}${Math.round((r.cur[i] / r.ly[i] - 1) * 1000) / 10}%)` : ""}` : ""}${r.ly2[i] != null ? `\n재작년 ${won(r.ly2[i])}` : ""}`)}"/>`).join("")}
   </svg>`;
 }
+/* ========= 월간 인센티브 (대표만) =========
+   원생 명단(올릴 때 계산해 portalKpiPrivate/{원}.inc 에 저장: 최근 3개월 선생님별 총인원 + 신규·휴원·퇴원 원생)
+   + 스케줄 매니저의 그달 기록(반이동 in/out · 연장 · 휴원일 표시 · 샘플)을 볼 때 읽어서 선생님별로 계산.
+   수업 횟수 = 그 달 반 요일 중 시작일~종료일 사이 날짜 수. 결석도 수업으로 셈. 공휴일·원 휴가(일정의 쉬는 날)는 뺌.
+   최종 인센 수업횟수 = 신규 + 휴원·퇴원 + 이동 나간 + Σ(4 − 이동해온) − 연장 */
+const INC_BASE = 4;
+const incLastDay = ym => `${ym}-${pad2(lastDayOf(ym))}`;
+function incSnapshot(rows, base){
+  const cur = ymOf(base), months = [prevYm(prevYm(cur)), prevYm(cur), cur];
+  const first = months[0] + "-01", last = incLastDay(cur), totals = {};
+  for (const ym of months){
+    const mE = incLastDay(ym), t = {};
+    for (const r of rows){
+      if (!r.teacher) continue;
+      if ((r.status === "재원" && (!r.start || r.start <= mE)) || (r.status === "퇴원" && r.end && r.end > mE && (!r.start || r.start <= mE))) t[r.teacher] = (t[r.teacher] || 0) + 1;
+    }
+    totals[ym] = t;
+  }
+  const keep = rows.filter(r => r.teacher && r.day && ((r.start && r.start >= first && r.start <= last && ["재원","퇴원","휴원","휴원대기","전출대기"].includes(r.status))
+    || (r.status === "퇴원" && r.end && r.end >= first && r.end <= last) || r.status === "휴원" || r.status === "휴원대기"));
+  return { base, months, totals, rows: keep.map(r => ({ n:r.name, a:r.age ?? "", t:r.teacher, d:r.day, tm:r.time || "", st:r.status, s:r.start || "", e:r.end || "" })) };
+}
+const incClosed = (b, d) => holidayOn(d) || state.events.some(e => (e.kind === "hol" || e.kind === "off") && (e.branch === "all" || e.branch === b) && occurs(e, d));
+const wdOf = d => WD[new Date(d + "T00:00:00").getDay()];
+function incDates(b, ym, day, from, to){
+  const out = [];
+  for (let i = 1; i <= lastDayOf(ym); i++){
+    const d = `${ym}-${pad2(i)}`;
+    if (wdOf(d) !== day || (from && d < from) || (to && d > to) || incClosed(b, d)) continue;
+    out.push(d);
+  }
+  return out;
+}
+// 스케줄 매니저 반 배정의 '반' 칸: "5번 (홍영조) (화-3 16:50)"
+const schedCls = raw => { const m = String(raw || "").trim().match(/^(.+?)\(([^)]+)\)\s*\(([월화수목금토일])-(\d+)\s+(\d{1,2}:\d{2})\)\s*$/);
+  return m ? { classNo: m[1].trim(), teacher: m[2].trim(), day: m[3], time: m[5] } : null; };
+const schedTag = ov => !ov ? null : ("tag" in ov || "status" in ov) ? ov.tag || null : ["absent","sickLeave","noshow","extension"].includes(ov.type) ? null : ov.type || null;
+const schedStatus = ov => !ov ? null : ("tag" in ov || "status" in ov) ? ov.status || null : ["absent","sickLeave","noshow","extension"].includes(ov.type) ? ov.type : null;
+// 스케줄 매니저에서 그달 기록 읽기 (문서 ID가 날짜로 시작: overrides "날짜::학생", additions "날짜::반::학생")
+const incCache = {};
+async function incLoad(b, ym){
+  const k = `${b}|${ym}`;
+  if (incCache[k]?.status === "loading") return;
+  incCache[k] = { status:"loading" };
+  try {
+    const x = extApps[b]; if (!x || link[b]?.status !== "ok") throw Object.assign(new Error("off"), { code:"off" });
+    const F = fb.F, range = c => F.query(F.collection(x.db, c), F.where(F.documentId(), ">=", `${ym}-01`), F.where(F.documentId(), "<", `${ym}-99`));
+    const [o, a, r] = await Promise.all([F.getDocs(range("overrides")), F.getDocs(range("additions")), F.getDoc(F.doc(x.db, "roster", "current"))]);
+    const overrides = {}, additions = {};
+    o.forEach(d => { overrides[d.id] = d.data(); }); a.forEach(d => { additions[d.id] = d.data(); });
+    const classes = {};   // 학생 키(연락처__이름) → 반들
+    for (const row of (r.exists() ? r.data().rows || [] : [])){ const c = schedCls(row.classField); if (!c || (row.status && row.status !== "재원")) continue;
+      (classes[`${row.phone}__${row.name}`] ||= []).push(c); }
+    incCache[k] = { status:"ok", overrides, additions, classes, at: Date.now() };
+  } catch (e) {
+    console.warn("인센티브 스케줄 기록", b, e.code || e);
+    incCache[k] = { status: e.code === "off" ? "off" : "error", msg: e.code === "off" ? "" : LINK_ERR(e) };
+  }
+  if (state.tab === "kpi") renderView({ keepFocus:true });
+}
+function incReport(b, ym){
+  const inc = state.kpiPriv?.[b]?.inc, sch = incCache[`${b}|${ym}`];
+  if (!inc || !(inc.months || []).includes(ym)) return { missing:true };
+  const mS = `${ym}-01`, mE = incLastDay(ym), mdS = d => d ? `${+d.slice(5, 7)}/${+d.slice(8)}` : "";
+  const T = new Map(), tOf = n => { if (!T.has(n)) T.set(n, { teacher:n, total: inc.totals?.[ym]?.[n] || 0, newL:[], lvL:[], outL:[], inL:[], extL:[], samples:0, leave:0, left:0 }); return T.get(n); };
+  Object.keys(inc.totals?.[ym] || {}).forEach(tOf);
+  const ov = sch?.status === "ok" ? sch.overrides : {}, ad = sch?.status === "ok" ? sch.additions : {}, cls = sch?.status === "ok" ? sch.classes : {};
+  // 휴원일 표시: 이름 → 그달 첫 표시 날짜
+  const leaveAt = {};
+  for (const [id, v] of Object.entries(ov)) { const d = id.slice(0, 10); if (d >= mS && d <= mE && schedTag(v) === "leave" && v.name && (!leaveAt[v.name] || d < leaveAt[v.name])) leaveAt[v.name] = d; }
+  for (const r of inc.rows || []){
+    const t = tOf(r.t), label = `${r.n}${r.a !== "" && r.a != null ? ` ${r.a}` : ""} (${r.d} ${r.tm})`, dates = incDates(b, ym, r.d, r.s, r.e);
+    if (r.s && r.s >= mS && r.s <= mE) t.newL.push({ label, n: dates.length, dates, note: r.st !== "재원" ? `지금 ${r.st}` : "" });
+    if (r.st === "퇴원" && r.e && r.e >= mS && r.e <= mE) { t.left++; t.lvL.push({ label, kind:"퇴원", n: dates.length, dates, note:`종료 ${mdS(r.e)}` }); }
+    if (r.st === "휴원" || r.st === "휴원대기") {
+      if (r.e && r.e < mS) continue;   // 이 달 전에 끝난 휴원생은 이 달 기록 아님
+      t.leave++;
+      const lv = leaveAt[r.n], ds = lv ? dates.filter(d => d < lv) : dates;
+      const ended = r.e && r.e < mE;
+      t.lvL.push({ label, kind: r.st, n: ds.length, dates: ds, note: lv ? `휴원일 표시 ${mdS(lv)}부터` : ended ? `종료 ${mdS(r.e)}` : "휴원 시작일 확인 필요", check: !lv && !ended && ds.length > 0 });
+    }
+  }
+  // 반이동
+  const moves = [], unknown = [];
+  for (const [id, v] of Object.entries(ov)) {
+    const d = id.slice(0, 10), tag = schedTag(v); if (d < mS || d > mE || (tag !== "moveIn" && tag !== "moveOut")) continue;
+    const sk = id.slice(12), c = v.cls?.teacher ? v.cls : (cls[sk] || []).find(x => x.day === wdOf(d));
+    moves.push({ d, kind: tag, key: sk, name: v.name || sk.split("__").pop(), c, saved: !!v.cls?.teacher });
+  }
+  for (const a of Object.values(ad)) {
+    if (a.type !== "moveIn" || a.recurring || !a.dateISO || a.dateISO < mS || a.dateISO > mE) continue;
+    const sk = a.studentKey || `${a.phone}__${a.name}`;
+    for (let i = moves.length - 1; i >= 0; i--) if (moves[i].kind === "moveIn" && moves[i].key === sk && moves[i].d === a.dateISO) moves.splice(i, 1);
+    moves.push({ d: a.dateISO, kind:"moveIn", key: sk, name: a.name, c:{ teacher:a.teacher, day:a.day, time:a.time, classNo:a.classNo }, saved:true });
+  }
+  const sig = c => c ? `${c.teacher}|${c.day}|${c.time}` : "";
+  for (const m of moves) if (m.kind === "moveOut" && !m.saved && m.c && moves.some(x => x.kind === "moveIn" && x.key === m.key && sig(x.c) === sig(m.c))) m.c = null;
+  moves.sort((x, y) => x.d.localeCompare(y.d));
+  const seen = new Set();
+  for (const m of moves) {
+    if (!m.c) { unknown.push({ d: m.d, what: m.kind === "moveIn" ? "반이동in" : "반이동out", name: m.name }); continue; }
+    const s = `${m.kind}|${m.key}|${sig(m.c)}`; if (seen.has(s)) continue; seen.add(s);
+    const dates = m.kind === "moveOut" ? incDates(b, ym, m.c.day, "", addDays(m.d, -1)) : incDates(b, ym, m.c.day, m.d, "");
+    const item = { label: `${m.name} (${m.c.day} ${m.c.time})`, n: dates.length, dates, note: `${m.kind === "moveOut" ? "이동" : "이동해 옴"} ${mdS(m.d)}` };
+    (m.kind === "moveOut" ? tOf(m.c.teacher).outL : tOf(m.c.teacher).inL).push(item);
+  }
+  // 연장 · 샘플
+  const ext = new Map(), addExt = (t, k, label, d) => { const id = `${t}|${k}`; if (!ext.has(id)) ext.set(id, { t, label, dates:[] }); if (!ext.get(id).dates.includes(d)) ext.get(id).dates.push(d); };
+  for (const [id, v] of Object.entries(ov)) {
+    const d = id.slice(0, 10); if (d < mS || d > mE || schedStatus(v) !== "extension") continue;
+    const sk = id.slice(12), c = v.cls?.teacher ? v.cls : (cls[sk] || []).find(x => x.day === wdOf(d)), name = v.name || sk.split("__").pop();
+    if (c) addExt(c.teacher, sk, `${name} (${c.day} ${c.time})`, d); else unknown.push({ d, what:"연장", name });
+  }
+  for (const a of Object.values(ad)) {
+    if (a.type === "sample" && !a.recurring && a.dateISO >= mS && a.dateISO <= mE && a.teacher) tOf(a.teacher).samples++;
+    for (const [d, v] of Object.entries(a.statusByDate || {})) if (v === "extension" && d >= mS && d <= mE && a.teacher) addExt(a.teacher, a.studentKey || a.name, `${a.name} (${a.day} ${a.time})`, d);
+  }
+  for (const x of ext.values()) { x.dates.sort(); tOf(x.t).extL.push({ label: x.label, n: x.dates.length, dates: x.dates, note:"" }); }
+  const sum = l => l.reduce((a, x) => a + x.n, 0);
+  const teachers = [...T.values()].filter(t => t.total || t.newL.length || t.lvL.length || t.outL.length || t.inL.length || t.extL.length || t.samples).map(t => {
+    const p = { nw: sum(t.newL), lv: sum(t.lvL), out: sum(t.outL), inn: t.inL.reduce((a, x) => a + (INC_BASE - x.n), 0), ext: sum(t.extL) };
+    return { ...t, p, final: p.nw + p.lv + p.out + p.inn - p.ext, checks: t.lvL.filter(x => x.check).length };
+  }).sort((x, y) => y.total - x.total || x.teacher.localeCompare(y.teacher, "ko"));
+  return { teachers, unknown, base: inc.base, sch };
+}
+function incTSV(t, ym){
+  const [y, m] = ym.split("-").map(Number);
+  const L = [`${t.teacher}_${y}년${m}월`, `1\t총인원\t${t.total}`, `2\t신규생\t${t.newL.length}`, `3\t휴원생\t${t.leave}`, `4\t퇴원생\t${t.left}`, `5\t샘플수업\t${t.samples}`, ""];
+  const sec = (title, list) => { L.push(`항목\t${title}\t수업횟수`); list.forEach((x, i) => L.push(`${i + 1}\t${x.label}${x.kind ? ` [${x.kind}]` : ""}${x.note ? ` · ${x.note}` : ""}\t${x.n}`)); if (!list.length) L.push("-\t없음\t"); };
+  sec("신규명단", t.newL); sec("휴원생, 퇴원생", t.lvL); sec("이동 나간 원생", t.outL); sec("이동해온 원생", t.inL); sec("연장", t.extL);
+  L.push(`최종 인센 수업횟수\t\t${t.final}`);
+  return L.join("\n");
+}
+function incentiveHTML(bs){
+  const S = state.inc ||= { ym: prevYm(ymOf(todayISO())), b: "", t: "" };
+  const opts = bs.filter(b => BRANCH_KEYS.includes(b));
+  if (!opts.length) return "";
+  const b = S.b = opts.includes(S.b) ? S.b : opts[0], ym = S.ym, [y, m] = ym.split("-").map(Number);
+  const linked = link[b]?.status === "ok", cache = incCache[`${b}|${ym}`];
+  if (linked && (!cache || cache.status === "off")) setTimeout(() => incLoad(b, ym), 0);
+  const R = incReport(b, ym);
+  const head = `<section class="card"><h2>월간 인센티브 <span class="sub">선생님별 수업횟수 점검 · 대표만 보여요</span></h2>
+    <div class="inc-bar">${opts.length > 1 ? opts.map(x => `<button type="button" class="inc-pill ${x === b ? "on" : ""}" data-act="inc-b" data-v="${x}">${esc(SHORT[x])}</button>`).join("") : ""}
+      <span class="inc-m"><button type="button" class="btn btn-ghost btn-sm" data-act="inc-m" data-v="-1">◀</button><b>${y}년 ${m}월</b><button type="button" class="btn btn-ghost btn-sm" data-act="inc-m" data-v="1">▶</button></span></div>`;
+  if (R.missing) return head + `<p class="hint">${esc(BRANCHES[b])}의 ${m}월 명단 기록이 없어요. 원생 명단은 올린 날 기준 최근 3개월을 계산해 둬요. ${m}월이 들어가게 원생 명단을 다시 올려 주세요.</p></section>`;
+  const schNote = !linked ? `<p class="hint warn-t">반이동·연장·샘플은 스케줄 매니저 기록이라 연결해야 나와요. ${linkable() ? `<button type="button" class="linkish" data-act="link-all">앱 연결하기</button>` : ""}</p>`
+    : !cache || cache.status === "loading" ? `<p class="hint">스케줄 매니저 기록을 읽는 중…</p>`
+    : cache.status === "error" ? `<p class="hint warn-t">스케줄 매니저 기록을 못 읽었어요: ${esc(cache.msg || "")} <button type="button" class="linkish" data-act="inc-reload">다시 읽기</button></p>` : "";
+  const num = v => `<td class="num">${v}</td>`;
+  const table = `<div class="tbl-wrap"><table class="ttable"><thead><tr><th>선생님</th><th class="num">총인원</th><th class="num">신규</th><th class="num">휴원</th><th class="num">퇴원</th><th class="num">이동↘</th><th class="num">이동↗</th><th class="num">연장</th><th class="num">샘플</th><th class="num">최종</th></tr></thead><tbody>
+    ${R.teachers.map(t => `<tr class="inc-row ${S.t === t.teacher ? "on" : ""}" data-act="inc-t" data-v="${esc(t.teacher)}"><td><b>${esc(t.teacher)}</b>${t.checks ? ` <span class="warn">확인 ${t.checks}</span>` : ""}</td>${num(t.total)}${num(t.newL.length)}${num(t.leave)}${num(t.left)}${num(t.outL.length)}${num(t.inL.length)}${num(t.extL.length)}${num(t.samples)}${num(`<b>${t.final}</b>`)}</tr>`).join("")}
+    </tbody></table></div><p class="hint small">선생님 줄을 누르면 명단이 나와요. 명단 기준일 ${esc(md(R.base))}</p>`;
+  let detail = "";
+  const t = R.teachers.find(x => x.teacher === S.t);
+  if (t) {
+    const ds = x => x.dates.map(d => `${+d.slice(5, 7)}/${+d.slice(8)}`).join(", ");
+    const sec = (title, list, val = x => x.n) => `<h3 class="inc-h">${title} <small>${list.length}명</small></h3>${list.length ? `<table class="ttable inc-l"><tbody>${list.map((x, i) => `<tr><td class="inc-i">${i + 1}</td><td>${esc(x.label)}${x.kind ? ` <small class="inc-k">${esc(x.kind)}</small>` : ""}${x.note ? `<small class="${x.check ? "warn" : "inc-n"}">${esc(x.note)}</small>` : ""}</td><td class="inc-d">${esc(ds(x))}</td><td class="num"><b>${val(x)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="hint small">없음</p>`}`;
+    const p = t.p;
+    detail = `<div class="inc-det"><div class="inc-dh"><h3>${esc(t.teacher)} · ${y}년 ${m}월</h3><button type="button" class="btn btn-ghost btn-sm" data-act="inc-copy" data-v="${esc(t.teacher)}">이 선생님 복사</button></div>
+      <p class="hint small">총인원 ${t.total} · 신규 ${t.newL.length} · 휴원 ${t.leave} · 퇴원 ${t.left} · 샘플 ${t.samples}</p>
+      ${sec("신규명단", t.newL)}${sec("휴원생, 퇴원생", t.lvL)}${sec("이동 나간 원생", t.outL)}${sec("이동해온 원생 <small>최종엔 4 − 횟수</small>", t.inL, x => `${x.n} → ${INC_BASE - x.n}`)}${sec("연장", t.extL)}
+      <div class="inc-f">최종 인센 수업횟수 = 신규 ${p.nw} + 휴원·퇴원 ${p.lv} + 이동 나간 ${p.out} + (4 − 이동해온) ${p.inn} − 연장 ${p.ext} = <b>${t.final}</b></div></div>`;
+  }
+  const unk = R.unknown.length ? `<div class="inc-unk"><b>반을 알 수 없어 계산에서 뺀 기록 ${R.unknown.length}건</b> — 직접 확인해 주세요<br>${R.unknown.map(u => `${+u.d.slice(5, 7)}/${+u.d.slice(8)} ${esc(u.what)} · ${esc(u.name)}`).join("<br>")}</div>` : "";
+  return head + schNote + table + detail + unk + `
+    <p class="hint small" style="margin-top:10px">수업 횟수 = 그 달 반 요일 중 시작일~종료일 사이 날짜 수 · 결석도 수업으로 셈 · 공휴일·원 휴가는 뺌 · 휴원은 스케줄 매니저 '휴원일' 표시 전날까지 (표시가 없으면 확인 필요) · 반이동·연장·샘플은 스케줄 매니저 기록</p>
+    <div class="inc-acts"><button type="button" class="btn btn-primary btn-sm" data-act="inc-copy" data-v="" ${R.teachers.length ? "" : "disabled"}>${esc(SHORT[b])} 전체 선생님 복사 (엑셀용)</button></div></section>`;
+}
+async function incCopy(teacher){
+  const S = state.inc, b = S.b;
+  const R = incReport(b, S.ym); if (R.missing) return;
+  const list = teacher ? R.teachers.filter(t => t.teacher === teacher) : R.teachers;
+  const text = list.map(t => incTSV(t, S.ym)).join("\n\n");
+  try { await navigator.clipboard.writeText(text); toast("복사했어요. 엑셀이나 시트에 붙여 넣으면 칸이 나뉘어 들어가요."); } catch { toast("복사하지 못했어요. 브라우저 권한을 확인해 주세요."); }
+}
+
 function adminRowsHTML(bs){
   return `<section class="card"><h2>매출 <span class="sub">정규 + 신규생 + 다른 요일, 대표만 보여요</span></h2>
       ${extBox("pay", d => {
