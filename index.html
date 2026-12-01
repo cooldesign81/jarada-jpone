@@ -925,10 +925,11 @@
   input[type=date].exp-in{min-width:128px;width:136px}
   select.exp-in{min-width:84px;width:88px}
   .exp-place{min-width:140px}
+  .exp-ph{color:var(--text-sub);font-size:12px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:8px}
   .exp-payer{display:block;text-align:right;font-weight:700;color:var(--text-sub);padding:6px 8px}
   .exp-x{border:none;background:none;color:var(--text-sub);font-size:18px;cursor:pointer;padding:2px 6px;border-radius:4px}.exp-x:hover{background:var(--bg);color:var(--s-critical)}
   .exp-total{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;background:var(--ink);color:#fff;border-radius:8px;padding:14px 16px;font-weight:700}
-  .exp-total b{font-size:22px;color:var(--brand-yellow)}.exp-total small{flex-basis:100%;font-weight:500;color:#cfcfcf;font-size:12px}
+  .exp-total b{font-size:22px;color:var(--brand-yellow)}.exp-total small{flex-basis:100%;font-weight:500;color:#cfcfcf;font-size:12px}.exp-total small+small{margin-top:-4px}
   .exp-note{display:block;margin-top:12px;font-size:12px;color:var(--text-sub)}.exp-note textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;font-size:13px}
   .exp-acts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   /* 월간 인센티브 */
@@ -6380,8 +6381,10 @@ const expWon = n => (+n || 0).toLocaleString("ko-KR");
 function expSums(x){
   const meals = x?.meals || [];
   const s = { people: meals.reduce((a, r) => a + expNum(r.n), 0), meal: meals.reduce((a, r) => a + (r.payer ? 0 : expNum(r.amt)), 0),
-    mat: (x?.mats || []).reduce((a, r) => a + expNum(r.amt), 0), etc: (x?.etc || []).reduce((a, r) => a + expNum(r.amt), 0) };
+    mat: (x?.mats || []).reduce((a, r) => a + expNum(r.amt), 0), etc: (x?.etc || []).reduce((a, r) => a + expNum(r.amt), 0),
+    paidPeople: meals.reduce((a, r) => a + (r.payer ? 0 : expNum(r.n)), 0) };   // 원에서 낸 식사 인원 (대표님·이사님 결제는 뺌)
   s.total = s.meal + s.mat + s.etc;
+  s.perHead = s.paidPeople ? Math.round(s.meal / s.paidPeople) : 0;   // 1인당 식대 = 원 결제 식대 ÷ 원 결제 인원
   return s;
 }
 const expClone = d => ({ meals:(d?.meals || []).map(r => ({ ...r })), mats:(d?.mats || []).map(r => ({ ...r })), etc:(d?.etc || []).map(r => ({ ...r })), note: d?.note || "" });
@@ -6410,9 +6413,9 @@ function expensePageHTML(){
   const del = (sec, i) => locked ? "" : `<button type="button" class="exp-x" data-act="exp-del" data-sec="${sec}" data-i="${i}" title="이 줄 지우기">×</button>`;
   const add = sec => locked ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-act="exp-add" data-sec="${sec}">+ 줄 추가</button>`;
   // 여러 원을 보는 사람(대표·여러 원 원장): 이 달 원별 현황
-  const over = bs.length > 1 ? `<div class="tbl-wrap"><table class="ttable exp-over"><thead><tr><th>원</th><th>상태</th><th class="num">식대</th><th class="num">재료비</th><th class="num">기타</th><th class="num">최종금액</th><th>제출</th></tr></thead><tbody>
+  const over = bs.length > 1 ? `<div class="tbl-wrap"><table class="ttable exp-over"><thead><tr><th>원</th><th>상태</th><th class="num">식대</th><th class="num">1인당</th><th class="num">재료비</th><th class="num">기타</th><th class="num">최종금액</th><th>제출</th></tr></thead><tbody>
     ${bs.map(b => { const x = state.expense?.[expId(b, S.ym)], s = expSums(x), t = EXP_STATUS[x?.status];
-      return `<tr class="inc-row ${b === S.b ? "on" : ""}" data-act="exp-b" data-v="${b}"><td><b>${esc(BRANCHES[b])}</b></td><td>${t ? `<span class="exp-st ${t.cls}">${t.label}</span>` : `<span class="hint small">아직 없음</span>`}</td><td class="num">${expWon(s.meal)}</td><td class="num">${expWon(s.mat)}</td><td class="num">${expWon(s.etc)}</td><td class="num"><b>${expWon(s.total)}</b></td><td class="hint small">${x?.submittedAt ? esc(md(new Date(x.submittedAt).toISOString().slice(0, 10))) : ""}</td></tr>`; }).join("")}
+      return `<tr class="inc-row ${b === S.b ? "on" : ""}" data-act="exp-b" data-v="${b}"><td><b>${esc(BRANCHES[b])}</b></td><td>${t ? `<span class="exp-st ${t.cls}">${t.label}</span>` : `<span class="hint small">아직 없음</span>`}</td><td class="num">${expWon(s.meal)}</td><td class="num">${s.perHead ? expWon(s.perHead) : "-"}</td><td class="num">${expWon(s.mat)}</td><td class="num">${expWon(s.etc)}</td><td class="num"><b>${expWon(s.total)}</b></td><td class="hint small">${x?.submittedAt ? esc(md(new Date(x.submittedAt).toISOString().slice(0, 10))) : ""}</td></tr>`; }).join("")}
     </tbody></table></div>` : "";
   const mealRows = d.meals.map((r, i) => `<tr>
       <td class="exp-no">${i + 1}</td>
@@ -6421,6 +6424,7 @@ function expensePageHTML(){
       <td>${inp("meals", i, "n", r.n, `inputmode="numeric" placeholder="명"`, "num exp-n")}</td>
       <td><select class="exp-in" data-exp="meals|${i}|payer" ${locked ? "disabled" : ""}>${EXP_PAYERS.map(([v, l]) => `<option value="${v}" ${(r.payer || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></td>
       <td>${r.payer ? `<span class="exp-payer">${esc(r.payer)}</span>` : numIn("meals", i, "amt", r.amt, "0")}</td>
+      <td class="exp-ph" data-ph="${i}">${!r.payer && expNum(r.n) && expNum(r.amt) ? expWon(Math.round(expNum(r.amt) / expNum(r.n))) : ""}</td>
       <td>${del("meals", i)}</td></tr>`).join("");
   const simpleRows = sec => d[sec].map((r, i) => `<tr><td class="exp-no">${i + 1}</td><td>${inp(sec, i, "item", r.item, `placeholder="내용"`)}</td><td>${numIn(sec, i, "amt", r.amt, "0")}</td><td>${del(sec, i)}</td></tr>`).join("");
   const stT = EXP_STATUS[st];
@@ -6443,14 +6447,14 @@ function expensePageHTML(){
     ${meta ? `<p class="hint small">${meta}</p>` : ""}
     <div class="exp-grid">
       <div class="exp-sec"><h4>식대 <small>대표님·이사님이 결제한 건 인원만 세고 금액 합계에서 빠져요</small></h4>
-        <div class="tbl-wrap"><table class="exp-t"><thead><tr><th>No.</th><th>날짜</th><th>내용</th><th>인원</th><th>결제</th><th>금액</th><th></th></tr></thead><tbody>${mealRows}</tbody>
-          <tfoot><tr><td colspan="3">식대 합계</td><td class="num" id="exp-s-people">${sm.people}명</td><td></td><td class="num" id="exp-s-meal">${expWon(sm.meal)}</td><td></td></tr></tfoot></table></div>${add("meals")}</div>
+        <div class="tbl-wrap"><table class="exp-t"><thead><tr><th>No.</th><th>날짜</th><th>내용</th><th>인원</th><th>결제</th><th>금액</th><th class="num">1인당</th><th></th></tr></thead><tbody>${mealRows}</tbody>
+          <tfoot><tr><td colspan="3">식대 합계</td><td class="num" id="exp-s-people">${sm.people}명</td><td></td><td class="num" id="exp-s-meal">${expWon(sm.meal)}</td><td class="num exp-ph" id="exp-s-perhead">${sm.perHead ? expWon(sm.perHead) : ""}</td><td></td></tr></tfoot></table></div>${add("meals")}</div>
       <div class="exp-side">
         <div class="exp-sec"><h4>재료비</h4><div class="tbl-wrap"><table class="exp-t"><thead><tr><th>No.</th><th>내용</th><th>금액</th><th></th></tr></thead><tbody>${simpleRows("mats")}</tbody>
           <tfoot><tr><td colspan="2">재료비 합계</td><td class="num" id="exp-s-mat">${expWon(sm.mat)}</td><td></td></tr></tfoot></table></div>${add("mats")}</div>
         <div class="exp-sec"><h4>기타</h4><div class="tbl-wrap"><table class="exp-t"><thead><tr><th>No.</th><th>내용</th><th>금액</th><th></th></tr></thead><tbody>${simpleRows("etc")}</tbody>
           <tfoot><tr><td colspan="2">기타 합계</td><td class="num" id="exp-s-etc">${expWon(sm.etc)}</td><td></td></tr></tfoot></table></div>${add("etc")}</div>
-        <div class="exp-sum"><div class="exp-total">최종금액 <b id="exp-s-total">${expWon(sm.total)}</b>원<small>식대 ${expWon(sm.meal)} + 재료비 ${expWon(sm.mat)} + 기타 ${expWon(sm.etc)}</small></div>
+        <div class="exp-sum"><div class="exp-total">최종금액 <b id="exp-s-total">${expWon(sm.total)}</b>원<small>식대 ${expWon(sm.meal)} + 재료비 ${expWon(sm.mat)} + 기타 ${expWon(sm.etc)}</small><small id="exp-s-ph2">1인당 식대 ${sm.perHead ? `${expWon(sm.perHead)}원` : "-"} (원 결제 ${sm.paidPeople}명 기준)</small></div>
         <label class="exp-note">메모 (선택)<textarea data-exp="note|0|note" data-fk="exp-note" rows="2" ${locked ? "disabled" : ""} placeholder="대표님께 남길 말">${esc(d.note || "")}</textarea></label></div>
       </div>
     </div>
@@ -6459,6 +6463,8 @@ function expensePageHTML(){
 }
 function expUpdateSums(){
   const sm = expSums(state.exp?.draft), set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set("exp-s-perhead", sm.perHead ? expWon(sm.perHead) : ""); set("exp-s-ph2", `1인당 식대 ${sm.perHead ? `${expWon(sm.perHead)}원` : "-"} (원 결제 ${sm.paidPeople}명 기준)`);
+  (state.exp?.draft?.meals || []).forEach((r, i) => { const c = $("view").querySelector(`[data-ph="${i}"]`); if (c) c.textContent = !r.payer && expNum(r.n) && expNum(r.amt) ? expWon(Math.round(expNum(r.amt) / expNum(r.n))) : ""; });
   set("exp-s-people", `${sm.people}명`); set("exp-s-meal", expWon(sm.meal)); set("exp-s-mat", expWon(sm.mat)); set("exp-s-etc", expWon(sm.etc)); set("exp-s-total", expWon(sm.total));
 }
 function expClean(d){
@@ -6502,7 +6508,7 @@ function expTSV(){
     const a = d.meals[i], b = d.mats[i], c = d.etc[i];
     L.push([i + 1, a ? (a.d ? `${+a.d.slice(5, 7)}월 ${pad2(+a.d.slice(8))}일` : "") : "", a?.place || "", a ? a.n || "" : "", a ? (a.payer || a.amt) : "", b?.item || "", b ? b.amt : "", c?.item || "", c ? c.amt : ""].join("\t"));
   }
-  L.push(["Total", "", "", sm.people, sm.meal, "", sm.mat, "", sm.etc].join("\t"), ["최종금액", "", "", "", "", "", "", "", sm.total].join("\t"));
+  L.push(["Total", "", "", sm.people, sm.meal, "", sm.mat, "", sm.etc].join("\t"), ["최종금액", "", "", "", "", "", "", "", sm.total].join("\t"), ["1인당 식대", "", "", sm.paidPeople, sm.perHead].join("\t"));
   if (d.note) L.push("", `메모\t${d.note.replace(/\s+/g, " ")}`);
   return L.join("\n");
 }
