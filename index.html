@@ -903,7 +903,7 @@
   .ttable .num{text-align:right}
   .ttable .warn{color:var(--s-critical);font-weight:700}
   .ttable .barc{width:18%;min-width:70px}
-  /* 지급품의 */
+  /* 지출 보고 */
   .exp h3{margin:0;font-size:16px;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .exp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 4px;flex-wrap:wrap}
   .exp-st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px}
@@ -1170,7 +1170,7 @@ const SHORT = { pyeongchon:"평촌", banpo:"반포", daechi:"대치" };
 
 /* Firestore 컬렉션 이름 */
 const COLL = { notices:"portalNotices", events:"portalEvents", todos:"portalTodos", files:"portalFiles", bookmarks:"portalBookmarks", bmGroups:"portalBmGroups", kpi:"portalKpi", kpiPriv:"portalKpiPrivate", folders:"portalFolders", members:"portalMembers", birthdays:"portalBirthdays", teachers:"portalTeachers", manuals:"portalManuals", counsel:"portalCounsel", revenue:"portalRevenue", manCats:"portalManCats", tasks:"portalTasks", routines:"portalRoutines", missions:"portalMissions", evals:"portalEvals", nasJobs:"portalNasJobs", nasStatus:"portalNasStatus", plans:"portalPlans", favs:"portalFavs", acks:"portalAcks", requests:"portalRequests", home:"portalHome", jarvis:"portalJarvis", jarvisAllow:"portalJarvisAllow", expense:"portalExpense" };
-const COLL_LABEL = { notices:"공지", events:"일정", todos:"할 일", files:"자료", bookmarks:"북마크", bmGroups:"북마크 구분", kpi:"대시보드", kpiPriv:"대시보드(금액)", folders:"자료실 폴더", members:"직원 계정", birthdays:"생일", teachers:"선생님 입사월", manuals:"업무매뉴얼", counsel:"상담 현황", revenue:"과거 매출", manCats:"매뉴얼 분류", tasks:"워크허브 업무", routines:"루틴", missions:"미션", evals:"미션 평가", nasJobs:"NAS 작업", nasStatus:"NAS 커넥터 상태", plans:"월간 계획", favs:"즐겨찾기", acks:"필독 확인", requests:"수정 요청", home:"홈 배치", jarvis:"관찰일지 기록", jarvisAllow:"자비스 허용 목록", expense:"지급품의" };
+const COLL_LABEL = { notices:"공지", events:"일정", todos:"할 일", files:"자료", bookmarks:"북마크", bmGroups:"북마크 구분", kpi:"대시보드", kpiPriv:"대시보드(금액)", folders:"자료실 폴더", members:"직원 계정", birthdays:"생일", teachers:"선생님 입사월", manuals:"업무매뉴얼", counsel:"상담 현황", revenue:"과거 매출", manCats:"매뉴얼 분류", tasks:"워크허브 업무", routines:"루틴", missions:"미션", evals:"미션 평가", nasJobs:"NAS 작업", nasStatus:"NAS 커넥터 상태", plans:"월간 계획", favs:"즐겨찾기", acks:"필독 확인", requests:"수정 요청", home:"홈 배치", jarvis:"관찰일지 기록", jarvisAllow:"자비스 허용 목록", expense:"지출 보고" };
 /* 북마크 구분선 색 */
 const LINE_COLORS = [["#222222","검정"],["#DE8619","주황"],["#C98100","황토"],["#D1495B","빨강"],["#8B5CF6","보라"],["#2563A6","파랑"],["#1F7A4D","초록"],["#767676","회색"]];
 
@@ -1199,7 +1199,7 @@ const TABS = [
   { id: "manual", label: "업무매뉴얼" },
   { id: "files",  label: "자료실" },
   { id: "bm",     label: "북마크" },
-  { id: "expense", label: "지급품의", mgrOnly: true }   // 원장·대표만
+  { id: "expense", label: "지출 보고", mgrOnly: true }   // 원장·대표만
 ];
 
 /* 일정 종류 (색은 색약 검사 통과값) */
@@ -1773,7 +1773,7 @@ async function enter(user){
     if (mb.length) unsubs.push(DB.watch("evals", l => evSet("mgr", l), { where: [["branch", "in", mb]] }));
     unsubs.push(DB.watch("evals", l => evSet("me", l), { where: [["teacher", "==", state.user.email], ["published", "==", true]] }));
   }
-  // 지급품의: 대표는 전부, 원장은 자기 원 것만 (보안 규칙과 같은 조건으로 요청)
+  // 지출 보고: 대표는 전부, 원장은 자기 원 것만 (보안 규칙과 같은 조건으로 요청)
   state.expense = {};
   if (expCan()) unsubs.push(DB.watch("expense", l => { state.expense = Object.fromEntries(l.map(x => [x.id, x])); onData("expense"); },
     { where: state.isAdmin ? [] : [["branch", "in", expBranches()]] }));
@@ -4736,7 +4736,7 @@ $("view").addEventListener("change", async e => {
 });
 $("view").addEventListener("input", e => {
   const ex = e.target.dataset?.exp;
-  if (ex && state.exp?.draft) {   // 지급품의 칸: 다시 그리지 않고 값·합계만 바꿈 (결제 고르기는 change 에서 다시 그림)
+  if (ex && state.exp?.draft) {   // 지출 보고 칸: 다시 그리지 않고 값·합계만 바꿈 (결제 고르기는 change 에서 다시 그림)
     const [sec, i, f] = ex.split("|"), d = state.exp.draft;
     if (sec === "note") d.note = e.target.value; else if (d[sec]?.[+i]) d[sec][+i][f] = e.target.value;
     if (!state.exp.dirty) { state.exp.dirty = true; const h = $("view").querySelector(".exp-head h3"); if (h && !h.querySelector(".exp-dirty")) h.insertAdjacentHTML("beforeend", ` <span class="exp-dirty">저장 안 한 내용 있음</span>`); }
@@ -6367,12 +6367,12 @@ function revChart(r, labels, big){
       data-tip="${esc(`${lb}\n올해 ${r.cur[i] != null ? won(r.cur[i]) : "-"}${r.ly[i] != null ? `\n작년 ${won(r.ly[i])}${r.cur[i] != null && r.ly[i] ? ` (${r.cur[i] >= r.ly[i] ? "+" : ""}${Math.round((r.cur[i] / r.ly[i] - 1) * 1000) / 10}%)` : ""}` : ""}${r.ly2[i] != null ? `\n재작년 ${won(r.ly2[i])}` : ""}`)}"/>`).join("")}
   </svg>`;
 }
-/* ========= 지급품의 (원장·대표만) =========
+/* ========= 지출 보고 (원장·대표만) =========
    원마다 한 달에 문서 하나: portalExpense/{원}_{YYYY-MM}
    식대(날짜·내용·인원·금액, 대표님·이사님이 낸 건 금액 합계에서 뺌) · 재료비 · 기타 → 합계·최종금액
-   원장: 쓰고 저장 → 제출. 대표: 확인 후 '지급 완료'(그 뒤로 원장은 못 고침) */
+   원장: 쓰고 저장 → 제출. 대표: 확인 후 '확인 완료'(그 뒤로 원장은 못 고침) — 법인카드라 돌려주는 돈은 없고 보고만 함 */
 const EXP_PAYERS = [["", "원 결제"], ["대표님", "대표님"], ["이사님", "이사님"]];
-const EXP_STATUS = { draft:{ label:"작성 중", cls:"exp-st-draft" }, submitted:{ label:"제출함", cls:"exp-st-sub" }, paid:{ label:"지급 완료", cls:"exp-st-paid" } };
+const EXP_STATUS = { draft:{ label:"작성 중", cls:"exp-st-draft" }, submitted:{ label:"제출함", cls:"exp-st-sub" }, paid:{ label:"확인 완료", cls:"exp-st-paid" } };
 const expBranches = () => BRANCH_KEYS.filter(b => isMgr(b));
 const expCan = () => expBranches().length > 0;
 const expId = (b, ym) => `${b}_${ym}`;
@@ -6404,7 +6404,7 @@ function expState(){
   return S;
 }
 function expensePageHTML(){
-  if (!expCan()) return `<section class="card"><h2>지급품의</h2><p class="hint">원장·대표만 볼 수 있어요.</p></section>`;
+  if (!expCan()) return `<section class="card"><h2>지출 보고</h2><p class="hint">원장·대표만 볼 수 있어요.</p></section>`;
   const S = expState(), bs = expBranches(), [y, m] = S.ym.split("-").map(Number), doc = state.expense?.[S.key];
   const st = doc?.status || "", locked = st === "paid" && !state.isAdmin, d = S.draft, sm = expSums(d);
   const lastD = `${S.ym}-${pad2(lastDayOf(S.ym))}`;
@@ -6428,17 +6428,17 @@ function expensePageHTML(){
       <td>${del("meals", i)}</td></tr>`).join("");
   const simpleRows = sec => d[sec].map((r, i) => `<tr><td class="exp-no">${i + 1}</td><td>${inp(sec, i, "item", r.item, `placeholder="내용"`)}</td><td>${numIn(sec, i, "amt", r.amt, "0")}</td><td>${del(sec, i)}</td></tr>`).join("");
   const stT = EXP_STATUS[st];
-  const meta = doc ? [doc.submittedAt ? `제출 ${md(new Date(doc.submittedAt).toISOString().slice(0, 10))} ${esc(doc.submittedName || "")}` : "", doc.paidAt ? `지급 완료 ${md(new Date(doc.paidAt).toISOString().slice(0, 10))}` : "", doc.updatedAt ? `마지막 저장 ${new Date(doc.updatedAt).toLocaleString("ko-KR", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" })}` : ""].filter(Boolean).join(" · ") : "";
-  const acts = locked ? `<p class="hint">대표님이 지급 완료로 확인해서 더 고칠 수 없어요. 고칠 게 있으면 대표님께 말씀해 주세요.</p>`
+  const meta = doc ? [doc.submittedAt ? `제출 ${md(new Date(doc.submittedAt).toISOString().slice(0, 10))} ${esc(doc.submittedName || "")}` : "", doc.paidAt ? `확인 완료 ${md(new Date(doc.paidAt).toISOString().slice(0, 10))}` : "", doc.updatedAt ? `마지막 저장 ${new Date(doc.updatedAt).toLocaleString("ko-KR", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" })}` : ""].filter(Boolean).join(" · ") : "";
+  const acts = locked ? `<p class="hint">대표님이 확인 완료로 표시해서 더 고칠 수 없어요. 고칠 게 있으면 대표님께 말씀해 주세요.</p>`
     : `<div class="exp-acts">
         ${S.dirty ? `<button type="button" class="btn btn-ghost btn-sm" data-act="exp-reset">고친 것 되돌리기</button>` : ""}
         <button type="button" class="btn ${st === "draft" || !st ? "btn-ghost" : "btn-primary"}" data-act="exp-save" ${S.saving ? "disabled" : ""}>${S.saving ? "저장 중…" : "저장"}</button>
         ${!st || st === "draft" ? `<button type="button" class="btn btn-primary" data-act="exp-submit" ${S.saving ? "disabled" : ""}>저장하고 제출</button>` : ""}
-        ${state.isAdmin && st === "submitted" ? `<button type="button" class="btn btn-ghost" data-act="exp-paid">지급 완료로 표시</button>` : ""}
-        ${state.isAdmin && st === "paid" ? `<button type="button" class="btn btn-ghost" data-act="exp-unpaid">지급 완료 취소</button>` : ""}
+        ${state.isAdmin && st === "submitted" ? `<button type="button" class="btn btn-ghost" data-act="exp-paid">확인 완료로 표시</button>` : ""}
+        ${state.isAdmin && st === "paid" ? `<button type="button" class="btn btn-ghost" data-act="exp-unpaid">확인 완료 취소</button>` : ""}
       </div>`;
   return `<section class="card exp">
-    <h2>지급품의 <span class="sub">식대 · 재료비 · 기타 · 원장·대표만 보여요</span></h2>
+    <h2>지출 보고 <span class="sub">식대 · 재료비 · 기타 · 원장·대표만 보여요</span></h2>
     <div class="inc-bar">${bs.length > 1 ? bs.map(b => `<button type="button" class="inc-pill ${b === S.b ? "on" : ""}" data-act="exp-b" data-v="${b}">${esc(SHORT[b])}</button>`).join("") : `<b>${esc(BRANCHES[S.b])}</b>`}
       <span class="inc-m"><button type="button" class="btn btn-ghost btn-sm" data-act="exp-m" data-v="-1">◀</button><b>${y}년 ${m}월</b><button type="button" class="btn btn-ghost btn-sm" data-act="exp-m" data-v="1">▶</button></span></div>
     ${over}
@@ -6481,7 +6481,7 @@ async function expSave(status){
   if (!S || S.saving) return;
   const body = expClean(S.draft), sums = expSums(body);
   if (status === "submitted" && !body.meals.length && !body.mats.length && !body.etc.length) { toast("적은 내용이 없어요."); return; }
-  if (status === "submitted" && !confirm(`${BRANCHES[S.b]} ${+S.ym.slice(5)}월 지급품의를 제출할까요?\n최종금액 ${expWon(sums.total)}원\n\n제출한 뒤에도 대표님이 지급 완료로 표시하기 전까지는 고칠 수 있어요.`)) return;
+  if (status === "submitted" && !confirm(`${BRANCHES[S.b]} ${+S.ym.slice(5)}월 지출 보고를 제출할까요?\n최종금액 ${expWon(sums.total)}원\n\n제출한 뒤에도 대표님이 확인 완료로 표시하기 전까지는 고칠 수 있어요.`)) return;
   S.saving = true; renderView({ keepFocus:true });
   try {
     const now = Date.now(), st = status || doc?.status || "draft";
@@ -6497,13 +6497,13 @@ async function expSave(status){
 async function expSetPaid(on){
   const S = state.exp, doc = state.expense?.[S.key];
   if (!state.isAdmin || !doc) return;
-  if (!confirm(on ? `${BRANCHES[S.b]} ${+S.ym.slice(5)}월 지급품의 ${expWon(doc.sums?.total ?? expSums(doc).total)}원을 지급 완료로 표시할까요?\n표시하면 원장님은 더 고칠 수 없어요.` : "지급 완료 표시를 취소할까요? 원장님이 다시 고칠 수 있게 돼요.")) return;
-  try { await DB.update("expense", S.key, on ? { status:"paid", paidAt: Date.now(), paidBy: state.user.email } : { status:"submitted", paidAt:null, paidBy:"" }); S.key = ""; toast(on ? "지급 완료로 표시했어요." : "지급 완료를 취소했어요."); }
+  if (!confirm(on ? `${BRANCHES[S.b]} ${+S.ym.slice(5)}월 지출 보고 ${expWon(doc.sums?.total ?? expSums(doc).total)}원을 확인 완료로 표시할까요?\n표시하면 원장님은 더 고칠 수 없어요.` : "확인 완료 표시를 취소할까요? 원장님이 다시 고칠 수 있게 돼요.")) return;
+  try { await DB.update("expense", S.key, on ? { status:"paid", paidAt: Date.now(), paidBy: state.user.email } : { status:"submitted", paidAt:null, paidBy:"" }); S.key = ""; toast(on ? "확인 완료로 표시했어요." : "확인 완료를 취소했어요."); }
   catch (err) { toast(`바꾸지 못했어요. (${err.code || ""})`); }
 }
 function expTSV(){
   const S = state.exp, d = expClean(S.draft), sm = expSums(d), n = Math.max(d.meals.length, d.mats.length, d.etc.length, 1);
-  const L = [`${BRANCHES[S.b]} ${S.ym.slice(0, 4)}년 ${+S.ym.slice(5)}월 지급품의`, "No.\t날짜\t식대 내용\t인원\t금액\t재료비 내용\t금액\t기타 내용\t금액"];
+  const L = [`${BRANCHES[S.b]} ${S.ym.slice(0, 4)}년 ${+S.ym.slice(5)}월 지출 보고`, "No.\t날짜\t식대 내용\t인원\t금액\t재료비 내용\t금액\t기타 내용\t금액"];
   for (let i = 0; i < n; i++) {
     const a = d.meals[i], b = d.mats[i], c = d.etc[i];
     L.push([i + 1, a ? (a.d ? `${+a.d.slice(5, 7)}월 ${pad2(+a.d.slice(8))}일` : "") : "", a?.place || "", a ? a.n || "" : "", a ? (a.payer || a.amt) : "", b?.item || "", b ? b.amt : "", c?.item || "", c ? c.amt : ""].join("\t"));
