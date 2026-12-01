@@ -292,6 +292,17 @@ service cloud.firestore {
       allow update, delete: if (resource.data.branch == 'all' && isAdmin()) || (resource.data.branch in ['pyeongchon', 'banpo', 'daechi'] && isManagerOf(resource.data.branch));
     }
     // 미션 평가(문서 ID = 업무 ID): 관리자는 자기 원 평가를 쓰고 봄. 교사는 자기 평가 중 '공개'된 것만 봄(다른 교사 점수는 못 봄)
+    // 지급품의: 원마다 한 달에 문서 하나({원}_{YYYY-MM}). 그 원 원장과 대표만 읽고 씀.
+    //  원장은 작성 중·제출까지만 (지급 완료로 바꾸거나, 지급 완료된 것을 고칠 수는 없음). 삭제는 대표만
+    match /portalExpense/{id} {
+      allow read: if isManagerOf(resource.data.branch);
+      allow create: if isManagerOf(request.resource.data.branch) && request.resource.data.branch in ['pyeongchon', 'banpo', 'daechi']
+        && id == request.resource.data.branch + '_' + request.resource.data.ym
+        && (isAdmin() || request.resource.data.status in ['draft', 'submitted']);
+      allow update: if isManagerOf(resource.data.branch) && request.resource.data.branch == resource.data.branch && request.resource.data.ym == resource.data.ym
+        && (isAdmin() || (resource.data.status != 'paid' && request.resource.data.status in ['draft', 'submitted']));
+      allow delete: if isAdmin();
+    }
     match /portalEvals/{id} {
       allow read: if isMember() && (isManagerOf(resource.data.branch) || (resource.data.teacher == email() && resource.data.published == true));
       allow create, update: if isManagerOf(request.resource.data.branch) && (resource == null || isManagerOf(resource.data.branch))
