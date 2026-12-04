@@ -908,6 +908,7 @@
   .hc-T{--hk:var(--slot-navy,#1E3A5F)}.hc-M{--hk:#4A4A4A}.hc-S{--hk:var(--brand-yellow,#FECD3F)}
   .hk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;font-size:11px;font-weight:800;margin-right:6px;vertical-align:2px;flex:0 0 auto}
   .hk-T{background:var(--slot-navy,#1E3A5F);color:#fff}.hk-M{background:#4A4A4A;color:#fff}.hk-S{background:var(--brand-yellow,#FECD3F);color:var(--ink,#222)}
+  .wh-seen{color:#1F7A4D;font-weight:700}.wh-unseen{color:#9A5B00;font-weight:700;background:#FFF3DC;border-radius:4px;padding:0 6px}
   .whpop{list-style:none;margin:0;padding:0;display:grid;gap:8px}
   .whpop-b{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--brand-orange);background:#fff;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
   .whpop-b:hover{background:#FFF8E6}.whpop-b b{font-size:15px;color:var(--ink)}
@@ -3351,6 +3352,14 @@ function whNewCheck(){
   dlg.showModal();
 }
 
+// 배정한 업무를 담당자가 봤는지 (새 업무 알림 팝업에서 '확인'하면 seenAt 이 남음). 내가 나에게 만든 업무·루틴은 표시 안 함
+const whSeenOK = t => !t.routineId && t.createdBy && t.assignee && t.createdBy !== t.assignee;
+const whSeenFmt = ms => new Date(ms).toLocaleString("ko-KR", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
+function whSeenTag(t, full){
+  if (!whSeenOK(t) || whMine(t)) return "";
+  if (t.seenAt) return full ? `<span class="wh-seen" title="담당자가 새 업무 알림에서 확인한 때">👁 ${esc(t.assigneeName || "담당자")} 확인함 ${whSeenFmt(t.seenAt)}</span>` : "";
+  return ["todo", "doing", "revise"].includes(t.status) ? `<span class="wh-unseen" title="담당자가 아직 새 업무 알림을 확인하지 않았어요">아직 확인 전</span>` : "";
+}
 function whRow(t, { who = true } = {}){
   const { n, c } = whChecks(t), today = todayISO();
   return `<li><button type="button" class="wh-item ${t.status}" data-act="wh-open" data-id="${esc(t.id)}">
@@ -3358,7 +3367,7 @@ function whRow(t, { who = true } = {}){
     <span class="wh-m">${stPill(t)}${who ? `<span>${esc(t.assigneeName || "")}</span>` : ""}${state.branch === "all" ? `<span>${SHORT[t.branch] || ""}</span>` : ""}
       ${n ? `<span class="wh-ck">☑ ${c}/${n}</span>` : ""}${(t.files || []).length ? `<span>📎 ${t.files.length}</span>` : ""}
       ${t.due && t.status !== "done" ? `<span class="due ${whOpenPast(t) ? "late" : t.due === today ? "today" : ""}">${t.routineId ? md(t.due) + " " : ""}${dueLabel(t.due)}</span>` : ""}
-      ${t.status === "done" && t.doneAt ? `<span>${mdOfMs(t.doneAt)} 완료</span>` : ""}</span>
+      ${t.status === "done" && t.doneAt ? `<span>${mdOfMs(t.doneAt)} 완료</span>` : ""}${t.status === "todo" ? whSeenTag(t, false) : ""}</span>
     ${t.status === "revise" && t.review?.note ? `<span class="wh-rv">보완: ${esc(t.review.note)}</span>` : ""}</button></li>`;
 }
 
@@ -3514,7 +3523,7 @@ function taskDialog(t){
   openForm({
     title: t.title,
     fields: `<div class="wh-meta">${stPill(t)}<span>${esc(BRANCHES[t.branch])}</span><span>담당 <b>${esc(t.assigneeName)}</b></span>${t.due ? `<span class="due ${whLate(t) ? "late" : ""}">마감 ${md(t.due)} (${dueLabel(t.due)})</span>` : ""}
-        <span>${t.routineId ? "루틴" : `${esc(t.writer || "")} 배정`}</span>${t.needCheck ? `<span class="tagb">확인 필요</span>` : ""}</div>
+        <span>${t.routineId ? "루틴" : `${esc(t.writer || "")} 배정`}</span>${t.needCheck ? `<span class="tagb">확인 필요</span>` : ""}${whSeenTag(t, true)}</div>
       ${t.status === "revise" && t.review?.note ? `<div class="wh-callout">보완 요청 (${esc(t.review.name || "")}): ${esc(t.review.note)}</div>` : ""}
       ${t.desc ? `<div class="man-body small wh-desc">${mdLite(t.desc)}</div>` : ""}
       ${n ? `<div class="fld"><span>체크리스트</span><ul class="wh-cl">${t.checklist.map((x, i) => `<li><label><input type="checkbox" name="ck${i}" ${(t.checks || [])[i] ? "checked" : ""} ${editable ? "" : "disabled"}>${esc(x)}</label></li>`).join("")}</ul></div>` : ""}
@@ -3819,7 +3828,7 @@ function missionTaskDialog(t){
   const editable = mine && ["todo","doing","revise"].includes(t.status) && m?.status !== "closed";
   openForm({
     title: t.title,
-    fields: `<div class="wh-meta">${stPill(t)}<span class="tagk">${esc(mTypeLabel(t.mType))}</span>${t.due ? `<span class="due ${whLate(t) ? "late" : ""}">마감 ${md(t.due)} (${dueLabel(t.due)})</span>` : ""}${m?.status === "closed" ? `<span class="tagb">마감된 미션</span>` : ""}</div>
+    fields: `<div class="wh-meta">${stPill(t)}<span class="tagk">${esc(mTypeLabel(t.mType))}</span>${t.due ? `<span class="due ${whLate(t) ? "late" : ""}">마감 ${md(t.due)} (${dueLabel(t.due)})</span>` : ""}${m?.status === "closed" ? `<span class="tagb">마감된 미션</span>` : ""}${whSeenTag(t, true)}</div>
       ${t.status === "revise" && t.review?.note ? `<div class="wh-callout">보완 요청 (${esc(t.review.name || "")}): ${esc(t.review.note)}</div>` : ""}
       ${e?.published ? evalCardHTML(e) : ""}
       ${m?.goal ? `<p class="wh-note"><b>목표</b> ${esc(m.goal)}</p>` : ""}${m?.guide ? `<div class="man-body small wh-desc">${mdLite(m.guide)}</div>` : ""}
