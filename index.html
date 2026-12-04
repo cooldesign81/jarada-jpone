@@ -903,6 +903,16 @@
   .ttable .num{text-align:right}
   .ttable .warn{color:var(--s-critical);font-weight:700}
   .ttable .barc{width:18%;min-width:70px}
+  /* 홈 위젯 종류: T 교사(네이비) · M 원장·관리(진회색) · S 실장·운영(노랑) */
+  .hc{border-top:3px solid var(--hk,#ccc)}
+  .hc-T{--hk:var(--slot-navy,#1E3A5F)}.hc-M{--hk:#4A4A4A}.hc-S{--hk:var(--brand-yellow,#FECD3F)}
+  .hk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;font-size:11px;font-weight:800;margin-right:6px;vertical-align:2px;flex:0 0 auto}
+  .hk-T{background:var(--slot-navy,#1E3A5F);color:#fff}.hk-M{background:#4A4A4A;color:#fff}.hk-S{background:var(--brand-yellow,#FECD3F);color:var(--ink,#222)}
+  .hinc{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.hinc b{font-size:28px;color:var(--ink)}.hinc span{color:var(--text-sub);font-size:13px}
+  .hday{margin:4px 0;font-size:12px;font-weight:800;color:var(--ink)}
+  .hadd-g{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;width:100%;margin-top:6px}
+  .hadd-gt{flex-basis:100%;font-size:12px;font-weight:800;color:var(--ink);display:flex;align-items:center}
+  .hadd-b.hc-T,.hadd-b.hc-M,.hadd-b.hc-S{border-top:3px solid var(--hk)}
   /* 지출 보고 */
   .exp h3{margin:0;font-size:16px;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .exp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 4px;flex-wrap:wrap}
@@ -1789,7 +1799,7 @@ function onData(name){
   if (name === "events") syncClosedSoon();   // 공휴일·휴원 → 스케줄 매니저 달력
   if (name === "tasks" || name === "routines") { state.loaded[name] = true; clearTimeout(onData.gt); onData.gt = setTimeout(genRoutineTasks, 800); }
   if (name === "birthdays" || name === "teachers") { state.loaded[name] = true; if (bdPending && state.loaded.birthdays && state.loaded.teachers) { const x = bdPending; bdPending = null; syncPeople(x); } }
-  const uses = { notice:["notices","events","plans","birthdays","kpi","kpiPriv"], todo:["tasks","routines","members"], mission:["tasks","missions","evals","members","nasStatus"], files:["files","folders","manuals","favs","requests"], manual:["manuals","manCats","files","acks","favs","requests"], home:["notices","events","tasks","kpi","birthdays","manuals","acks","files","requests","missions","routines","members","evals","home","jarvis"], bm:["bookmarks","bmGroups"], kpi:["kpi","kpiPriv","teachers","counsel","revenue"], expense:["expense"] }[state.tab] || [];
+  const uses = { notice:["notices","events","plans","birthdays","kpi","kpiPriv"], todo:["tasks","routines","members"], mission:["tasks","missions","evals","members","nasStatus"], files:["files","folders","manuals","favs","requests"], manual:["manuals","manCats","files","acks","favs","requests"], home:["notices","events","tasks","kpi","birthdays","manuals","acks","files","requests","missions","routines","members","evals","home","jarvis","expense"], bm:["bookmarks","bmGroups"], kpi:["kpi","kpiPriv","teachers","counsel","revenue"], expense:["expense"] }[state.tab] || [];
   if (uses.includes(name)) renderView({ keepFocus: true });
 }
 
@@ -2399,8 +2409,8 @@ function demoLink(key){
    배치(순서·폭)는 portalHome/{내 이메일}에 저장 → 다른 기기에서도 같음. 규칙 게시 전이면 이 기기에만 기억 */
 const APP_URL = n => (APP_GROUPS.flatMap(g => g.apps).find(a => a.name === n) || {}).url || "#";
 const HOME_DEF = {
-  t: [["T1",3],["T2",2],["T8",1],["T9",1],["T10",1],["T12",1],["T15",1],["T16",2]],
-  m: [["M1",3],["M2",2],["M4",1],["M5",1],["M7",1],["M8",1],["M10",2],["M11",1]]
+  t: [["T1",3],["T2",2],["T8",1],["T9",1],["T6",1],["T10",1],["T18",1],["T19",1],["T12",1],["T16",1]],
+  m: [["M1",3],["M2",2],["M4",1],["M16",2],["M18",1],["M17",1],["S1",1],["S3",1],["M8",1],["M5",1],["S2",1],["S4",1]]
 };
 const homeKind = () => anyMgr() ? "m" : "t";
 const homeKey = () => "portal.home." + myEmail().toLowerCase();
@@ -2410,7 +2420,7 @@ function homeCards(){
   return list.filter(c => lib.includes(c.id)).map(c => ({ id:c.id, w: [1,2,3].includes(c.w) ? c.w : 1, h: [1,2,3].includes(c.h) ? c.h : (HOME_H[c.id] || 1) }));
 }
 // 카드 높이(칸): 1 = 작게, 2 = 보통, 3 = 크게. 정한 높이를 넘는 내용은 카드 안에서 스크롤 (휴대폰 위젯처럼)
-const HOME_H = { T1:1, T2:2, T6:2, T8:2, T9:1, T10:1, T12:1, T15:1, T16:1, T17:1, M1:1, M2:2, M4:2, M5:1, M6:1, M7:1, M8:2, M10:1, M11:1 };
+const HOME_H = { T1:1, T2:2, T6:2, T8:2, T9:1, T10:1, T12:1, T15:1, T16:1, T17:1, T18:2, T19:1, T20:1, T21:2, M1:1, M2:2, M4:2, M5:1, M6:1, M7:1, M8:2, M10:1, M11:1, M16:2, M17:1, M18:1, M19:2, S1:2, S2:1, S3:1, S4:1 };
 const homeDefault = k => HOME_DEF[k].map(([id, w]) => ({ id, w, h: HOME_H[id] || 1 }));
 const homeLib = () => homeKind() === "m" ? [...M_IDS.filter(id => id !== "M15"), ...T_IDS] : T_IDS.filter(id => id !== "T17");
 async function homeSave(cards){
@@ -2535,10 +2545,158 @@ const HC = {
       const R = V.filter(t => t.routineId && t.due < today), rd = R.filter(doneish).length, pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "-";
     return { body: tiles([[pct(done.length, A.length), "마감 지난 업무 완료"], [pct(onTime.length, done.length), "기한 안에 끝냄"], [pct(rd, R.length), "루틴 수행"]]) + `<p class="hnote">${+mk.slice(5)}월 · 어제까지 마감인 업무 기준</p>` }; } }
 };
-const T_IDS = ["T1","T2","T6","T8","T9","T10","T12","T15","T16","T17"], M_IDS = ["M1","M2","M4","M5","M6","M7","M8","M10","M11","M15"];
+// 위젯 종류: T 교사 · M 원장·관리 · S 실장·운영 (색 띠 + 글자 배지로 구분)
+const HC_KIND = { M5:"S", M8:"S", M11:"S" };
+const hcKind = id => HC_KIND[id] || (id.startsWith("S") ? "S" : id.startsWith("M") ? "M" : "T");
+const HC_KIND_LABEL = { T:"교사", M:"원장·관리", S:"실장·운영" };
+const hcBadge = id => { const k = hcKind(id); return `<span class="hk hk-${k}" title="${HC_KIND_LABEL[k]} 위젯">${k}</span>`; };
+const T_IDS = ["T1","T2","T6","T8","T9","T10","T12","T15","T16","T17","T18","T19","T20","T21"], M_IDS = ["M1","M2","M4","M5","M6","M7","M8","M10","M11","M15","M16","M17","M18","M19","S1","S2","S3","S4"];
 const HC_NOTE = { T1:"할 일 · 루틴 · 지연 숫자", T2:"시간대별 수업과 학생 변동", T6:"오늘 반별 관찰일지 올렸는지", T8:"남은 업무", T9:"오늘 루틴", T10:"진행 중인 미션", T12:"최근 공지 5개", T15:"요청 → 주문 → 도착", T16:"휴가 승인 · 서류", T17:"오늘 할 일 완료 막대",
-  M1:"원 전체 오늘 숫자", M2:"선생님 한 명이 한 줄", M4:"누가 무엇을 놓쳤나", M5:"미납 · 샘플 후 미등록", M6:"재원 · 신규 · 퇴원 숫자", M7:"필독 매뉴얼 미확인자", M8:"샘플 후 미등록 원생", M10:"미션별 제출 현황", M11:"재료 요청 대기", M15:"완료율 · 루틴 수행률" };
+  M1:"원 전체 오늘 숫자", M2:"선생님 한 명이 한 줄", M4:"누가 무엇을 놓쳤나", M5:"미납 · 샘플 후 미등록", M6:"재원 · 신규 · 퇴원 숫자", M7:"필독 매뉴얼 미확인자", M8:"샘플 후 미등록 원생", M10:"미션별 제출 현황", M11:"재료 요청 대기", M15:"완료율 · 루틴 수행률" , T18:"이번 달 내 수업횟수 미리보기", T19:"내가 안 읽은 필독", T20:"7일 안 생일인 동료", T21:"최근 4주 2번 이상 결석", M16:"선생님별 이번 달 최종 수업횟수", M17:"이번 달·지난달 지출 보고 상태", M18:"JP People 휴가 승인 대기", M19:"이번 달 휴원·퇴원 원생", S1:"오늘·내일 샘플 명단·문자", S2:"예약상담필요 문의", S3:"학부모 보강 예약 신청 대기", S4:"최근 2주 실패한 문자" };
 
+/* ========= 홈 위젯용 스케줄 매니저 추가 기록 =========
+   샘플(오늘·내일) · 예약 상담 필요 문의 · 학부모 보강 신청 · 문자 실패 · 최근 4주 결석.
+   위젯이 홈에 있을 때만 읽고, 5분 동안은 다시 읽지 않음 (Firestore 읽기 횟수 아끼기) */
+const opsCache = {};
+const OPS_TTL = 5 * 60e3;
+const OPS_LOAD = {
+  async samples(F, db){
+    const d0 = todayISO(), d2 = addDays(d0, 2), y = +d0.slice(0, 4), ys = [...new Set([y, +addDays(d0, 1).slice(0, 4)])];
+    const [ad, ...inq] = await Promise.all([F.getDocs(F.query(F.collection(db, "additions"), F.where(F.documentId(), ">=", d0), F.where(F.documentId(), "<", d2))),
+      ...ys.map(yy => F.getDoc(F.doc(db, "settings", `sampleInquiries_${yy}`)))]);
+    const byKey = {};
+    for (const s of inq) if (s.exists()) for (const q of Object.values(s.data().items || {})) if (q?.booking?.additionKey) byKey[q.booking.additionKey] = q;
+    const L = [];
+    ad.forEach(d => { const a = d.data(); if (a.type !== "sample" || a.recurring) return; const q = byKey[d.id];
+      L.push({ date: a.dateISO, time: a.time || "", name: a.name || "", teacher: a.teacher || "", room: a.classNo || "", sms: !!q?.smsSentAt, paid: !!q?.paid, noInq: !q }); });
+    return L.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  },
+  async inquiries(F, db){
+    const y = +todayISO().slice(0, 4), out = [];
+    for (const yy of [y - 1, y]) { const s = await F.getDoc(F.doc(db, "settings", `sampleInquiries_${yy}`)); if (!s.exists()) continue;
+      for (const q of Object.values(s.data().items || {})) if (q && q.status === "needConsult") out.push({ name: q.name || "", date: q.date || "", phone: q.phone || "", age: q.birthYear ? y - q.birthYear + 1 : "" }); }
+    return out.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  },
+  async makeup(F, db){
+    const [r, l] = await Promise.all([F.getDocs(F.query(F.collection(db, "makeupRequests"), F.where("status", "==", "pending"))), F.getDocs(F.collection(db, "parentLinks")).catch(() => null)]);
+    const names = {}; l?.forEach(d => { names[d.id] = d.data().name || ""; });
+    const out = []; r.forEach(d => { const v = d.data(); out.push({ kind: v.kind || "book", date: v.date || "", time: v.time || "", room: v.roomNo || "", name: names[v.token] || "" }); });
+    return out.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  },
+  async smsfail(F, db){
+    const since = Date.now() - 14 * 864e5, out = [];
+    const s = await F.getDocs(F.query(F.collection(db, "smsQueue"), F.where("status", "==", "failed")));
+    s.forEach(d => { const v = d.data(); const at = typeof v.createdAt === "number" ? v.createdAt : v.createdAt?.toMillis?.() || 0; if (at < since) return;
+      const rs = v.recipients || []; out.push({ at, n: rs.length, names: rs.map(r => r.name || "").filter(Boolean), err: String(v.error || v.lastError || "").slice(0, 60) }); });
+    return out.sort((a, b) => b.at - a.at);
+  },
+  async absent(F, db){
+    const d0 = todayISO(), from = addDays(d0, -27);
+    const [o, r] = await Promise.all([F.getDocs(F.query(F.collection(db, "overrides"), F.where(F.documentId(), ">=", from), F.where(F.documentId(), "<", addDays(d0, 1)))), F.getDoc(F.doc(db, "roster", "current"))]);
+    const cls = {};
+    for (const row of (r.exists() ? r.data().rows || [] : [])) { const c = schedCls(row.classField); if (!c || (row.status && row.status !== "재원")) continue; (cls[`${row.phone}__${row.name}`] ||= []).push(c); }
+    const abs = {};
+    o.forEach(d => { const v = d.data(), st = schedStatus(v); if (!["absent", "sickLeave", "noshow"].includes(st)) return;
+      const cut = d.id.indexOf("::"), sk = d.id.slice(cut + 2), dt = d.id.slice(0, cut);
+      const c = v.cls?.teacher ? v.cls : (cls[sk] || []).find(x => x.day === wdOf(dt));
+      (abs[sk] ||= { name: v.name || sk.split("__").pop(), teacher: c?.teacher || "", time: c ? `${c.day} ${c.time}` : "", dates: [] }).dates.push(dt); });
+    return Object.values(abs).filter(x => x.dates.length >= 2).map(x => ({ ...x, dates: x.dates.sort() })).sort((a, b) => b.dates.length - a.dates.length || a.name.localeCompare(b.name, "ko"));
+  },
+};
+function opsDemo(b, kind){   // 미리보기(데모) 화면용 예시
+  const d0 = todayISO(), d1 = addDays(d0, 1), T = DEMO_TEACH[b] || ["김민수"];
+  if (kind === "samples") return b === "banpo" ? [] : [{ date:d0, time:"15:10", name:"이선호", teacher:T[0], room:"3번", sms:true }, { date:d0, time:"16:50", name:"윤도겸", teacher:T[1], room:"5번", sms:false }, { date:d1, time:"11:00", name:"최하율", teacher:T[2], room:"1번", sms:true }];
+  if (kind === "inquiries") return [{ name:"박서진", date:addDays(d0, -2), age:6 }, { name:"임효은", date:addDays(d0, -5), age:7 }].slice(0, b === "daechi" ? 1 : 2);
+  if (kind === "makeup") return b === "pyeongchon" ? [{ kind:"book", date:addDays(d0, 2), time:"16:50", room:"2", name:"김이안" }, { kind:"cancel", date:addDays(d0, 3), time:"15:10", room:"1", name:"윤시우" }] : [];
+  if (kind === "smsfail") return b === "banpo" ? [{ at:Date.now() - 864e5, n:1, names:["한우진"], err:"수신번호 오류" }] : [];
+  if (kind === "absent") return [{ name:"정지호", teacher:T[0], time:"화 15:10", dates:[addDays(d0, -14), addDays(d0, -7)] }, { name:"오예준", teacher:"김민수", time:"목 16:50", dates:[addDays(d0, -20), addDays(d0, -13), addDays(d0, -6)] }];
+  return [];
+}
+async function opsLoad(b, kind){
+  const k = `${b}|${kind}`, prev = opsCache[k];
+  opsCache[k] = { ...(prev || {}), status: prev?.data ? "ok" : "loading", busy: true };
+  try {
+    if (DEMO) { opsCache[k] = { status:"ok", data: opsDemo(b, kind), at: Date.now() }; if (state.tab === "home") renderView({ keepFocus:true }); return; }
+    const x = extApps[b]; if (!x || link[b]?.status !== "ok") throw Object.assign(new Error("off"), { code:"off" });
+    opsCache[k] = { status:"ok", data: await OPS_LOAD[kind](fb.F, x.db), at: Date.now() };
+  } catch (e) { console.warn("홈 위젯 기록", b, kind, e.code || e); opsCache[k] = { status: e.code === "off" ? "off" : "error", msg: e.code === "off" ? "" : LINK_ERR(e), at: Date.now() }; }
+  if (state.tab === "home") renderView({ keepFocus:true });
+}
+// 위젯이 부를 때: 연결된 원마다 읽어 둔 것을 돌려주고, 오래됐으면 뒤에서 다시 읽음
+function opsGet(bs, kind){
+  const out = { rows: [], loading: false, err: "", none: !bs.some(b => link[b]?.status === "ok") };
+  for (const b of bs) {
+    if (link[b]?.status !== "ok") continue;
+    const c = opsCache[`${b}|${kind}`];
+    if (!c || (!c.busy && Date.now() - (c.at || 0) > OPS_TTL)) { opsCache[`${b}|${kind}`] = { ...(c || {}), busy: true, status: c?.status || "loading" }; setTimeout(() => opsLoad(b, kind), 0); }
+    if (!c || c.status === "loading") out.loading = true;
+    if (c?.status === "error") out.err = c.msg || "읽지 못했어요";
+    if (c?.data) out.rows.push(...c.data.map(r => ({ ...r, b })));
+  }
+  return out;
+}
+const opsBranches = () => (anyMgr() ? visBranches().filter(b => state.isAdmin || isMgr(b)) : linkKeys()).filter(b => BRANCH_KEYS.includes(b));
+function opsBody(o, what, bs){
+  if (o.none) return linkBox(bs, what);
+  if (o.loading && !o.rows.length) return `<p class="hnote">스케줄 매니저에서 읽는 중…</p>`;
+  if (o.err && !o.rows.length) return `<p class="hnote" style="color:${RED}">스케줄 매니저 기록을 못 읽었어요: ${esc(o.err)}</p>`;
+  return "";
+}
+const mdw = d => d ? `${+d.slice(5, 7)}/${+d.slice(8)}(${wdOf(d)})` : "";
+const tagB = (bs, b) => bs.length > 1 ? `<span class="tagb">${SHORT[b]}</span>` : "";
+const HC_NEW = {
+  /* ── 교사 ── */
+  T18: { t:"내 인센티브", f(){
+      const ym = ymOf(todayISO()), bs = (memBranches(state.member).length ? memBranches(state.member) : linkKeys()).filter(b => BRANCH_KEYS.includes(b));
+      const mine = [];
+      for (const b of bs) { if (link[b]?.status === "ok" && !incCache[`${b}|${ym}`]) setTimeout(() => incLoad(b, ym), 0);
+        const R = incReport(b, ym); if (!R.missing) R.teachers.filter(t => incMine(t.teacher)).forEach(t => mine.push({ ...t, b })); }
+      if (!mine.length) return { body:`<p class="empty">이번 달 기록에서 내 이름을 찾지 못했어요.</p><p class="hnote">원생 명단이 올라와 있고, 직원 계정의 '스케줄 이름'이 시간표 이름과 같아야 해요.</p>` };
+      return { act:`<button type="button" class="btn btn-ghost btn-sm" data-act="go" data-tab="kpi">자세히</button>`, body: mine.map(t => `
+        <div class="hinc">${bs.length > 1 ? `<span class="tagb">${SHORT[t.b]}</span>` : ""}<b class="num">${t.final}</b><span>회 · ${+ym.slice(5)}월 지금까지</span></div>
+        ${tiles([[t.p.nw, "신규"], [t.p.lv, "휴원·퇴원"], [t.p.out, "이동 나감"], [t.p.inn, "4 − 이동해옴"], [t.p.ext ? "−" + t.p.ext : 0, "연장", t.p.ext ? RED : ""]])}
+        <p class="hnote">총인원 ${t.total} · 신규 ${t.newL.length} · 휴원 ${t.leave} · 퇴원 ${t.left}${t.checks ? ` · <b style="color:${RED}">확인 필요 ${t.checks}</b>` : ""} · 원장님 확인 전 숫자예요</p>`).join("") }; } },
+  T19: { t:"안 읽은 필독", f(){ const L = state.manuals.filter(needAck);
+      return { sub: L.length ? `${L.length}개` : "", body: L.length ? `<ul class="nmini">${L.slice(0, 6).map(m => `<li><button type="button" class="nlink" data-act="man-open" data-id="${esc(m.id)}"><span class="title">${esc(m.title)}</span><span class="newb warn">필독</span></button></li>`).join("")}</ul>` : `<p class="empty">필독 매뉴얼을 모두 확인했어요.</p>` }; } },
+  T20: { t:"이번 주 생일", f(){ const d0 = todayISO(), L = [];
+      for (let i = 0; i < 7; i++) { const d = addDays(d0, i); birthdaysOn(d).forEach(p => L.push({ d, p })); }
+      return { body: L.length ? `<ul class="hlist">${L.map(({ d, p }) => `<li><b>🎂 ${esc(p.name)}</b><span class="hnote" style="margin:0">${SHORT[p.branch] || ""}</span><span class="pill2" style="--c:${d === d0 ? "#B3261E" : "#767676"}">${d === d0 ? "오늘" : mdw(d)}</span></li>`).join("")}</ul>` : `<p class="empty">이번 주 생일인 동료가 없어요.</p>` }; } },
+  T21: { t:"자주 결석한 학생", f(){ const bs = opsBranches(), o = opsGet(bs, "absent"), wait = opsBody(o, "최근 4주 결석", bs); if (wait) return { body: wait };
+      const L = anyMgr() ? o.rows : o.rows.filter(r => incMine(r.teacher));
+      return { sub: L.length ? `${L.length}명` : "", body: L.length ? `<ul class="hlist">${L.slice(0, 8).map(r => `<li>${tagB(bs, r.b)}<b>${esc(r.name)}</b><span class="hnote" style="margin:0">${esc([anyMgr() ? r.teacher : "", r.time].filter(Boolean).join(" · "))} · ${r.dates.map(mdw).join(", ")}</span><span class="pill2" style="--c:${RED}">${r.dates.length}회</span></li>`).join("")}</ul><p class="hnote">최근 4주 결석·병결·무단 2회 이상 · 학부모님께 한번 연락해 보세요</p>`
+        : `<p class="empty">최근 4주에 두 번 이상 결석한 학생이 없어요.</p>` }; } },
+  /* ── 원장·관리 ── */
+  M16: { t:"이번 달 인센티브 현황", f(){ const ym = ymOf(todayISO()), bs = visBranches().filter(b => BRANCH_KEYS.includes(b) && isMgr(b)), rows = [];
+      for (const b of bs) { if (link[b]?.status === "ok" && !incCache[`${b}|${ym}`]) setTimeout(() => incLoad(b, ym), 0);
+        const R = incReport(b, ym); if (!R.missing) R.teachers.forEach(t => rows.push({ ...t, b })); }
+      if (!rows.length) return { body:`<p class="empty">이번 달 명단 기록이 없어요. 대시보드에서 원생 명단을 올려 주세요.</p>` };
+      return { act:`<button type="button" class="btn btn-ghost btn-sm" data-act="go" data-tab="kpi">자세히</button>`, body:`<div class="hscroll"><table class="htable"><thead><tr><th>선생님</th>${bs.length > 1 ? "<th>원</th>" : ""}<th>총인원</th><th>신규</th><th>휴원</th><th>퇴원</th><th>이동</th><th>연장</th><th>최종</th></tr></thead><tbody>
+        ${rows.map(t => `<tr><td><b>${esc(t.teacher)}</b>${t.checks ? ` <span style="color:${RED};font-weight:700">확인 ${t.checks}</span>` : ""}</td>${bs.length > 1 ? `<td>${SHORT[t.b]}</td>` : ""}<td>${t.total}</td><td>${t.newL.length || `<span class="z">0</span>`}</td><td>${t.leave || `<span class="z">0</span>`}</td><td>${t.left || `<span class="z">0</span>`}</td><td>${t.outL.length + t.inL.length || `<span class="z">0</span>`}</td><td>${t.extL.length || `<span class="z">0</span>`}</td><td><b>${t.final}</b></td></tr>`).join("")}</tbody></table></div><p class="hnote">${+ym.slice(5)}월 지금까지 · 반이동·연장은 스케줄 매니저 기록</p>` }; } },
+  M17: { t:"지출 보고 현황", f(){ if (!expCan()) return { body:`<p class="empty">원장·대표만 볼 수 있어요.</p>` };
+      const ym = ymOf(todayISO()), pm = prevYm(ym), bs = expBranches();
+      const row = (b, m) => { const x = state.expense?.[expId(b, m)], s = expSums(x), t = EXP_STATUS[x?.status]; return `<li>${tagB(bs, b)}<b>${+m.slice(5)}월</b><span class="hnote" style="margin:0">${x ? `${expWon(s.total)}원 · 1인당 식대 ${s.perHead ? expWon(s.perHead) : "-"}` : "아직 없음"}</span><span class="pill2" style="--c:${!t ? "#9A9A9A" : x.status === "paid" ? "#1F7A4D" : x.status === "submitted" ? "#A86B00" : "#2563A6"}">${t ? t.label : "미작성"}</span></li>`; };
+      return { act:`<button type="button" class="btn btn-ghost btn-sm" data-act="go" data-tab="expense">열기</button>`, body:`<ul class="hlist">${bs.map(b => (state.expense?.[expId(b, pm)]?.status === "paid" ? "" : row(b, pm)) + row(b, ym)).join("")}</ul><p class="hnote">지난달은 확인 완료 전까지만 보여요</p>` }; } },
+  M18: { t:"휴가 승인 대기", f(){ if (link.people.status !== "ok") return { body: linkBox(["people"], "휴가 승인 대기") };
+      const L = (link.people.data.team || []).filter(l => l.status === "submitted").sort((a, b) => String(a.start).localeCompare(String(b.start)));
+      return { sub: L.length ? `${L.length}건` : "", act:`<a class="btn btn-ghost btn-sm" href="${esc(APP_URL("JP People"))}" target="_blank" rel="noopener">승인하러 가기</a>`,
+        body: L.length ? `<ul class="hlist">${L.slice(0, 8).map(l => `<li><b>${esc(l.name)}</b><span class="hnote" style="margin:0">${esc(LV_TYPE[l.type] || "휴가")} · ${md(l.start)}${l.end !== l.start ? " ~ " + md(l.end) : ""} · ${l.days}일</span><span class="pill2" style="--c:#A86B00">대기</span></li>`).join("")}</ul>` : `<p class="empty">승인을 기다리는 휴가가 없어요.</p>` }; } },
+  M19: { t:"이번 달 휴원·퇴원", f(){ const ym = ymOf(todayISO()), bs = visBranches().filter(b => BRANCH_KEYS.includes(b) && isMgr(b)), L = [];
+      for (const b of bs) { const R = incReport(b, ym); if (R.missing) continue; R.teachers.forEach(t => t.lvL.forEach(x => L.push({ ...x, teacher: t.teacher, b }))); }
+      return { sub: L.length ? `${L.length}명` : "", body: L.length ? `<ul class="hlist">${L.slice(0, 10).map(x => `<li>${tagB(bs, x.b)}<b>${esc(x.label.split(" (")[0])}</b><span class="hnote" style="margin:0">${esc(x.teacher)} · ${esc(x.note || "")}</span><span class="pill2" style="--c:${x.kind === "퇴원" ? "#B3261E" : "#A86B00"}">${esc(x.kind)}</span></li>`).join("")}</ul>${L.length > 10 ? `<p class="hnote">외 ${L.length - 10}명</p>` : ""}` : `<p class="empty">이번 달 휴원·퇴원이 없어요.</p>` }; } },
+  /* ── 실장·운영 ── */
+  S1: { t:"오늘·내일 샘플", f(){ const bs = opsBranches(), o = opsGet(bs, "samples"), wait = opsBody(o, "오늘·내일 샘플 명단", bs); if (wait) return { body: wait };
+      const d0 = todayISO(), days = [d0, addDays(d0, 1)];
+      return { sub: o.rows.length ? `${o.rows.length}명` : "", act:`<a class="btn btn-ghost btn-sm" href="${esc(APP_URL("스케줄 매니저"))}" target="_blank" rel="noopener">샘플 관리</a>`,
+        body: o.rows.length ? days.map(d => { const L = o.rows.filter(r => r.date === d); return L.length ? `<p class="hday">${d === d0 ? "오늘" : "내일"} ${mdw(d)}</p><ul class="hlist">${L.map(r => `<li>${tagB(bs, r.b)}<b>${esc(r.time)} ${esc(r.name)}</b><span class="hnote" style="margin:0">${esc(r.room)} ${esc(r.teacher)}</span>${r.noInq ? "" : `<span class="pill2" style="--c:${r.sms ? "#1F7A4D" : "#B3261E"}">${r.sms ? "문자 ✓" : "문자 안 감"}</span>`}</li>`).join("")}</ul>` : ""; }).join("") : `<p class="empty">오늘·내일 샘플수업이 없어요.</p>` }; } },
+  S2: { t:"예약 상담 필요 문의", f(){ const bs = opsBranches(), o = opsGet(bs, "inquiries"), wait = opsBody(o, "예약 상담 필요 문의", bs); if (wait) return { body: wait };
+      return { sub: o.rows.length ? `${o.rows.length}명` : "", body: o.rows.length ? `<ul class="hlist">${o.rows.slice(0, 8).map(r => `<li>${tagB(bs, r.b)}<b>${esc(r.name)}</b><span class="hnote" style="margin:0">${r.age ? `${r.age}세 · ` : ""}${r.date ? `문의 ${esc(String(r.date).slice(5).replace("-", "/"))}` : ""}</span><span class="pill2" style="--c:#B4235A">상담 필요</span></li>`).join("")}</ul>${o.rows.length > 8 ? `<p class="hnote">외 ${o.rows.length - 8}명</p>` : ""}` : `<p class="empty">예약 상담이 필요한 문의가 없어요.</p>` }; } },
+  S3: { t:"학부모 보강 신청", f(){ const bs = opsBranches(), o = opsGet(bs, "makeup"), wait = opsBody(o, "학부모 보강 예약 신청", bs); if (wait) return { body: wait };
+      return { sub: o.rows.length ? `${o.rows.length}건` : "", act:`<a class="btn btn-ghost btn-sm" href="${esc(APP_URL("스케줄 매니저"))}" target="_blank" rel="noopener">확정하러 가기</a>`,
+        body: o.rows.length ? `<ul class="hlist">${o.rows.slice(0, 8).map(r => `<li>${tagB(bs, r.b)}<b>${esc(r.name || "학부모")}</b><span class="hnote" style="margin:0">${mdw(r.date)} ${esc(r.time)}${r.room ? ` · ${esc(r.room)}반` : ""}</span><span class="pill2" style="--c:${r.kind === "cancel" ? "#B3261E" : "#2563A6"}">${r.kind === "cancel" ? "취소 신청" : "예약 신청"}</span></li>`).join("")}</ul>` : `<p class="empty">확정을 기다리는 신청이 없어요.</p>` }; } },
+  S4: { t:"문자 발송 실패", f(){ const bs = opsBranches(), o = opsGet(bs, "smsfail"), wait = opsBody(o, "문자 발송 실패", bs); if (wait) return { body: wait };
+      return { sub: o.rows.length ? `${o.rows.length}건` : "", body: o.rows.length ? `<ul class="hlist">${o.rows.slice(0, 6).map(r => `<li>${tagB(bs, r.b)}<b>${esc(r.names.slice(0, 3).join(", ") || "받는 사람 없음")}${r.n > 3 ? ` 외 ${r.n - 3}명` : ""}</b><span class="hnote" style="margin:0">${new Date(r.at).toLocaleString("ko-KR", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" })}${r.err ? ` · ${esc(r.err)}` : ""}</span><span class="pill2" style="--c:#B3261E">실패</span></li>`).join("")}</ul><p class="hnote">스케줄 매니저 문자 대기열에서 다시 보내 주세요 · 최근 2주</p>` : `<p class="empty">최근 2주 동안 실패한 문자가 없어요.</p>` }; } },
+};
+Object.assign(HC, HC_NEW);
 function progressHTML(){
   const x = myToday(), pct = x.all.n ? Math.round(x.all.d / x.all.n * 100) : 0;
   return x.all.n ? `<div class="hprog"><b class="num">${x.all.d}<small> / ${x.all.n}</small></b><span class="num">${pct}%</span></div>
@@ -2556,13 +2714,13 @@ function linkStatusHTML(){
 function homeHTML(){
   const k = homeKind(), cards = homeCards(), edit = !!state.homeEdit, lib = homeLib(), hidden = lib.filter(id => !cards.some(c => c.id === id));
   const card = ({ id, w, h }, i) => { let r; try { r = HC[id].f(); } catch (e) { console.error(id, e); r = { body:`<p class="empty">불러오지 못했어요.</p>` }; }
-    return `<section class="card hc" data-hc="${id}" style="--w:${w};--h:${h}" ${edit ? `draggable="true"` : ""}>
+    return `<section class="card hc hc-${hcKind(id)}" data-hc="${id}" style="--w:${w};--h:${h}" ${edit ? `draggable="true"` : ""}>
       ${edit ? `<div class="hc-tools"><span class="hc-grip" title="끌어서 옮기기" aria-hidden="true">⠿</span>
         <span class="seg" role="group" aria-label="폭" title="폭">${[1,2,3].map(n => `<button type="button" data-act="hc-w" data-id="${id}" data-w="${n}" aria-pressed="${w === n}">${n === 3 ? "한 줄" : n + "칸"}</button>`).join("")}</span>
         <span class="seg" role="group" aria-label="높이" title="높이">${[1,2,3].map(n => `<button type="button" data-act="hc-h" data-id="${id}" data-h="${n}" aria-pressed="${h === n}">${["낮게","보통","높게"][n - 1]}</button>`).join("")}</span>
         <button type="button" data-act="hc-mv" data-id="${id}" data-d="-1" aria-label="앞으로" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" data-act="hc-mv" data-id="${id}" data-d="1" aria-label="뒤로" ${i === cards.length - 1 ? "disabled" : ""}>↓</button>
         <button type="button" data-act="hc-rm" data-id="${id}" aria-label="빼기">✕</button></div>` : ""}
-      <div class="card-h"><h2>${HC[id].t}${r.sub ? `<span class="sub">${r.sub}</span>` : ""}</h2>${edit ? "" : r.act || ""}</div><div class="hc-body">${r.body}</div></section>`; };
+      <div class="card-h"><h2>${hcBadge(id)}${HC[id].t}${r.sub ? `<span class="sub">${r.sub}</span>` : ""}</h2>${edit ? "" : r.act || ""}</div><div class="hc-body">${r.body}</div></section>`; };
   return `
   <div class="htop ${k}">
     <section class="card notice-card">${noticeListHTML()}</section>
@@ -2574,7 +2732,7 @@ function homeHTML(){
     ? `<b>홈 편집 중</b><span class="hnote">끌어서 옮기거나 ↑↓로 순서를, 폭(1칸·2칸·한 줄)과 높이(낮게·보통·높게)를 골라요. 빈 자리는 뒤 카드가 채워요. 넘치는 내용은 카드 안에서 스크롤돼요. 배치는 나에게만 적용돼요.</span>
        <span class="sp"></span><button type="button" class="btn btn-ghost btn-sm" data-act="hc-reset">기본 배치로</button><button type="button" class="btn btn-primary btn-sm" data-act="hc-edit">완료</button>`
     : `${linkStatusHTML()}<span class="sp"></span><button type="button" class="btn btn-ghost btn-sm" data-act="hc-edit">홈 편집</button>`}</div>
-  ${edit && hidden.length ? `<div class="hadd"><span class="hnote">카드 추가</span>${hidden.map(id => `<button type="button" class="hadd-b" data-act="hc-add" data-id="${id}"><b>＋ ${HC[id].t}</b><small>${HC_NOTE[id] || ""}${id.startsWith("T") && k === "m" ? " · 교사 카드" : ""}</small></button>`).join("")}</div>` : ""}
+  ${edit && hidden.length ? `<div class="hadd"><span class="hnote">카드 추가</span>${["M","S","T"].filter(g => hidden.some(id => hcKind(id) === g)).map(g => `<div class="hadd-g"><span class="hadd-gt">${hcBadge(hidden.find(id => hcKind(id) === g))}${HC_KIND_LABEL[g]}</span>${hidden.filter(id => hcKind(id) === g).map(id => `<button type="button" class="hadd-b hc-${g}" data-act="hc-add" data-id="${id}"><b>＋ ${HC[id].t}</b><small>${HC_NOTE[id] || ""}</small></button>`).join("")}</div>`).join("")}</div>` : ""}
   <div class="hgrid ${edit ? "editing" : ""}">${cards.length ? cards.map(card).join("") : `<p class="empty">카드가 없어요. '홈 편집'에서 카드를 추가해 보세요.</p>`}</div>`;
 }
 function homeAct(act, el){
@@ -6572,7 +6730,7 @@ async function incLoad(b, ym){
     console.warn("인센티브 스케줄 기록", b, e.code || e);
     incCache[k] = { status: e.code === "off" ? "off" : "error", msg: e.code === "off" ? "" : LINK_ERR(e) };
   }
-  if (state.tab === "kpi") renderView({ keepFocus:true });
+  if (state.tab === "kpi" || state.tab === "home") renderView({ keepFocus:true });
 }
 function incReport(b, ym){
   const inc = state.kpi?.[b]?.inc || state.kpiPriv?.[b]?.inc, sch = incCache[`${b}|${ym}`];
