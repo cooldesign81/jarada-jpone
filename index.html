@@ -908,6 +908,9 @@
   .hc-T{--hk:var(--slot-navy,#1E3A5F)}.hc-M{--hk:#4A4A4A}.hc-S{--hk:var(--brand-yellow,#FECD3F)}
   .hk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;font-size:11px;font-weight:800;margin-right:6px;vertical-align:2px;flex:0 0 auto}
   .hk-T{background:var(--slot-navy,#1E3A5F);color:#fff}.hk-M{background:#4A4A4A;color:#fff}.hk-S{background:var(--brand-yellow,#FECD3F);color:var(--ink,#222)}
+  .whpop{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .whpop-b{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--brand-orange);background:#fff;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
+  .whpop-b:hover{background:#FFF8E6}.whpop-b b{font-size:15px;color:var(--ink)}
   .hinc{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.hinc b{font-size:28px;color:var(--ink)}.hinc span{color:var(--text-sub);font-size:13px}
   .hday{margin:4px 0;font-size:12px;font-weight:800;color:var(--ink)}
   .hadd-g{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;width:100%;margin-top:6px}
@@ -1793,6 +1796,7 @@ async function enter(user){
 }
 function onData(name){
   state.loaded[name] = true;
+  if (name === "tasks") setTimeout(whNewCheck, 600);   // 나에게 새로 배정된 업무 알림
   if (name === "members") syncJarvisAllowSoon();   // 자비스 업로더 허용 목록
   if (name === "members") { renderMemList(); if (state.tab !== "todo") return; }
   if (name === "manCats") state.loaded.manCats = true;
@@ -3314,6 +3318,39 @@ const whSort = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || (a.
 const whKey = e => String(e).toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 60);
 
 /* 업무 한 줄 */
+/* ========= 새로 배정된 업무 알림 =========
+   다른 사람이 나에게 배정한 업무·미션(루틴 제외, 최근 14일)을 처음 볼 때 한 번 팝업으로 알려 줌.
+   '확인'하면 이 기기에 기억하고, 업무 문서에 seenAt 도 남겨서 다른 기기에서도 다시 안 뜨고 배정한 사람은 확인 여부를 봄 */
+const whSeenKey = () => `portal.whSeen.${myEmail()}`;
+function whSeenSet(){ try { return new Set(JSON.parse(localStorage.getItem(whSeenKey()) || "[]")); } catch { return new Set(); } }
+function whSeenSave(ids){ try { const s = whSeenSet(); ids.forEach(i => s.add(i)); localStorage.setItem(whSeenKey(), JSON.stringify([...s].slice(-500))); } catch {} }
+let whPopOpen = false;
+const whNewList = () => { const me = myEmail(), since = Date.now() - 14 * 864e5, seen = whSeenSet();
+  return state.tasks.filter(t => t.assignee === me && t.createdBy !== me && !t.routineId && ["todo", "doing", "revise"].includes(t.status) && !t.seenAt && !seen.has(t.id) && (t.at || 0) >= since)
+    .sort((a, b) => (a.due || "9").localeCompare(b.due || "9")); };
+function whNewCheck(){
+  if (whPopOpen || !state.user || $("dlg").open || $("cfm").open) { if (!whPopOpen && state.user) setTimeout(whNewCheck, 5000); return; }
+  const L = whNewList(); if (!L.length) return;
+  whPopOpen = true;
+  const dlg = $("dlg"); dlgCtx = {};
+  dlg.classList.remove("wide");
+  $("dlgTitle").textContent = `새로 배정된 ${L.some(t => !t.missionId) ? "업무" : "미션"} ${L.length}개`;
+  const fresh = $("dlgBody").cloneNode(false); $("dlgBody").replaceWith(fresh);
+  fresh.innerHTML = `<p class="hint" style="margin-top:0">누르면 내용을 바로 볼 수 있어요.</p><ul class="whpop">${L.map(t => { const ck = (t.checklist || []).length;
+    return `<li><button type="button" class="whpop-b" data-pop="${esc(t.id)}"><span class="tagk">${t.missionId ? "미션" : t.status === "revise" ? "보완 요청" : "업무"}</span><b>${esc(t.title)}</b>
+      <span class="hnote" style="margin:0">${esc(SHORT[t.branch] || "")}${t.due ? ` · ${esc(dueLabel(t.due))}` : ""}${ck ? ` · 체크 ${ck}개` : ""}${t.needCheck ? " · 확인 필요" : ""} · ${esc(t.writer || "")}님이 배정</span></button></li>`; }).join("")}</ul>`;
+  $("dlgErr").textContent = "";
+  $("dlgFoot").innerHTML = `<button type="button" class="btn btn-sub btn-sm" data-pop="__wh">워크허브에서 보기</button><span class="sp"></span><button type="button" class="btn btn-primary btn-sm" data-pop="__ok">확인했어요</button>`;
+  const done = () => { const ids = L.map(t => t.id); whSeenSave(ids); ids.forEach(id => DB.update("tasks", id, { seenAt: Date.now() }, true).catch(() => {})); whPopOpen = false; };
+  const onClick = e => { const b = e.target.closest("[data-pop]"); if (!b) return; e.preventDefault(); const v = b.dataset.pop;
+    dlg.removeEventListener("click", onClick); done(); dlg.close();
+    if (v === "__wh") { state.whView = "mine"; goTab("todo"); }
+    else if (v !== "__ok") { const t = state.tasks.find(x => x.id === v); if (t) setTimeout(() => (t.missionId ? missionTaskDialog : taskDialog)(t), 50); } };
+  dlg.addEventListener("click", onClick);
+  dlg.addEventListener("close", () => { dlg.removeEventListener("click", onClick); if (whPopOpen) done(); }, { once:true });   // ×·Esc 로 닫아도 본 것으로
+  dlg.showModal();
+}
+
 function whRow(t, { who = true } = {}){
   const { n, c } = whChecks(t), today = todayISO();
   return `<li><button type="button" class="wh-item ${t.status}" data-act="wh-open" data-id="${esc(t.id)}">

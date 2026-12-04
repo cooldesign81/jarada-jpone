@@ -270,7 +270,7 @@ service cloud.firestore {
         || (resource.data.createdBy == email() && resource.data.assignee == email() && request.resource.data.assignee == email()
             && request.resource.data.createdBy == email() && canWrite(request.resource.data.branch))
         || (resource.data.assignee == email()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checks', 'note', 'files', 'versions', 'log', 'submittedAt', 'doneAt', 'updatedAt', 'updatedBy'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'checks', 'note', 'files', 'versions', 'log', 'submittedAt', 'doneAt', 'updatedAt', 'updatedBy', 'seenAt'])
             && request.resource.data.status in ['todo', 'doing', 'submitted', 'done', 'revise']
             && (request.resource.data.status != 'done' || resource.data.needCheck == false)
             && (request.resource.data.status != 'revise' || resource.data.status == 'revise')));
