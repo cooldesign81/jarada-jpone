@@ -910,6 +910,7 @@
   .hk-T{background:var(--slot-navy,#1E3A5F);color:#fff}.hk-M{background:#4A4A4A;color:#fff}.hk-S{background:var(--brand-yellow,#FECD3F);color:var(--ink,#222)}
   .wh-seen{color:#1F7A4D;font-weight:700}.wh-unseen{color:#9A5B00;font-weight:700;background:#FFF3DC;border-radius:4px;padding:0 6px}
   .wh-who-sel{width:auto;max-width:160px;margin-left:auto}
+  .wh-pplg{margin-top:10px}.wh-pplg>b{display:block;font-size:13px;color:var(--ink);margin-bottom:4px}
   .whpop{list-style:none;margin:0;padding:0;display:grid;gap:8px}
   .whpop-b{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--brand-orange);background:#fff;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
   .whpop-b:hover{background:#FFF8E6}.whpop-b b{font-size:15px;color:var(--ink)}
@@ -3604,7 +3605,9 @@ function routineForm(r){
   const bOpts = r ? [r.branch] : mgrBranches(); if (!bOpts.length) return;
   const b0 = r?.branch || (bOpts.includes(state.branch) ? state.branch : bOpts[0]);
   // 전체 원: 원마다 같은 루틴을 하나씩 만들고, 담당자는 각 원 '전원'으로 고정
-  const pplAllBranches = () => `<div class="fld"><span>담당자</span><div class="wh-ppl"><label class="all"><input type="checkbox" name="pplAll" checked disabled>전원</label></div><p class="hint small">${bOpts.map(b => BRANCHES[b]).join(", ")}에 같은 루틴이 하나씩 생기고, 각 원의 모든 직원에게 업무가 생겨요. 만든 뒤에는 원마다 따로 고칠 수 있어요.</p></div>`;
+  const pplAllBranches = () => `<div class="fld"><span>담당자 <small>원마다 '전원'을 고르거나 사람을 골라요. 고른 사람이 없는 원에는 루틴이 생기지 않아요</small></span>
+    <div class="wh-ppl"><label class="all"><input type="checkbox" name="pplEvery">세 원 모두 전원</label></div>
+    ${bOpts.map(b => `<div class="wh-pplg" data-b="${b}"><b>${esc(BRANCHES[b])}</b><div class="wh-ppl"><label class="all"><input type="checkbox" name="pplAllB" value="${b}">전원</label>${whPeople(b).map(p => `<label><input type="checkbox" name="pplB" value="${b}|${esc(p.email)}" data-name="${esc(p.name)}">${esc(p.name)}</label>`).join("")}</div></div>`).join("")}</div>`;
   const ppl = (b, sel, all) => b === "all" ? pplAllBranches() : `<div class="fld"><span>담당자 <small>사람마다 그날 업무가 따로 생겨요. '전원'은 나중에 들어온 직원도 자동 포함</small></span><div class="wh-ppl">
     <label class="all"><input type="checkbox" name="pplAll" ${all ? "checked" : ""}>전원</label>${whPeople(b).map(p => `<label class="${all ? "dim" : ""}"><input type="checkbox" name="ppl" value="${esc(p.email)}" data-name="${esc(p.name)}" ${all || sel.includes(p.email) ? "checked" : ""} ${all ? "disabled" : ""}>${esc(p.name)}</label>`).join("") || `<span class="hint">이 원에 등록된 직원 계정이 없어요.</span>`}</div></div>`;
   const fq = r?.freq || "daily";
@@ -3625,19 +3628,23 @@ function routineForm(r){
     saveLabel: r ? "수정 저장" : "루틴 만들기",
     async onSave(form){
       const branch = val(form, "branch"), title = val(form, "title");
-      const allStaff = branch === "all" || !!form.querySelector("input[name=pplAll]")?.checked;
+      const allStaff = !!form.querySelector("input[name=pplAll]")?.checked;
       const assignees = allStaff ? [] : [...form.querySelectorAll("input[name=ppl]:checked")].map(x => ({ email:x.value, name:x.dataset.name }));
       const freq = val(form, "freq"), days = [...form.querySelectorAll("input[name=dow]:checked")].map(x => +x.value), dom = Math.min(28, Math.max(1, +val(form, "dom") || 1));
       if (!title) return formErr("루틴 이름을 넣어 주세요.");
-      if (!allStaff && !assignees.length) return formErr("담당자를 한 명 이상 골라 주세요.");
+      // 전체 원: 원마다 전원 또는 고른 사람으로 루틴을 하나씩
+      const perB = branch === "all" ? bOpts.map(b => ({ b, all: !!form.querySelector(`input[name=pplAllB][value="${b}"]`)?.checked,
+        who: [...form.querySelectorAll("input[name=pplB]:checked")].filter(x => x.value.startsWith(b + "|")).map(x => ({ email: x.value.slice(b.length + 1), name: x.dataset.name })) })).filter(x => x.all || x.who.length) : [];
+      if (branch === "all" && !perB.length) return formErr("원마다 '전원'을 고르거나 담당자를 한 명 이상 골라 주세요.");
+      if (branch !== "all" && !allStaff && !assignees.length) return formErr("담당자를 한 명 이상 골라 주세요.");
       if (freq === "weekly" && !days.length) return formErr("요일을 하나 이상 골라 주세요.");
       const data = { title, branch, freq, days, dom, assignees, allStaff, desc: form.elements.desc.value.trim(), start: val(form, "start") || todayISO(),
         checklist: form.elements.checklist.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 30),
         needCheck: form.elements.needCheck.checked, skipHol: form.elements.skipHol.checked, active: r ? form.elements.active.checked : true };
       if (r) await DB.update("routines", r.id, data);
-      else if (branch === "all") { const gid = `g${Date.now().toString(36)}`; for (const b of bOpts) await DB.add("routines", { ...data, branch: b, groupId: gid }); }
+      else if (branch === "all") { const gid = `g${Date.now().toString(36)}`; for (const x of perB) await DB.add("routines", { ...data, branch: x.b, allStaff: x.all, assignees: x.all ? [] : x.who, groupId: gid }); }
       else await DB.add("routines", data);
-      toast(r ? "루틴을 수정했어요. 앞으로 생기는 업무부터 바뀌어요." : branch === "all" ? `${bOpts.length}개 원에 루틴을 하나씩 만들었어요. 오늘 해당하면 바로 업무가 생겨요.` : "루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.");
+      toast(r ? "루틴을 수정했어요. 앞으로 생기는 업무부터 바뀌어요." : branch === "all" ? `${perB.map(x => SHORT[x.b]).join("·")}에 루틴을 하나씩 만들었어요. 오늘 해당하면 바로 업무가 생겨요.` : "루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.");
       setTimeout(genRoutineTasks, 600);
     },
     onDelete: r && (async () => { await DB.remove("routines", r.id); toast("루틴을 지웠어요. 이미 생긴 업무는 남아 있어요."); }),
@@ -3648,6 +3655,8 @@ function routineForm(r){
   $("dlgBody").addEventListener("change", e => {
     if (e.target.name === "freq"){ $("dlgBody").querySelector(".wh-days").hidden = e.target.value !== "weekly"; $("dlgBody").querySelector(".wh-dom").hidden = e.target.value !== "monthly"; }
     if (e.target.name === "branch") $("whPpl").innerHTML = ppl(e.target.value, [], false);
+    if (e.target.name === "pplEvery") $("dlgBody").querySelectorAll("input[name=pplAllB]").forEach(x => { x.checked = e.target.checked; x.dispatchEvent(new Event("change", { bubbles:true })); });
+    if (e.target.name === "pplAllB") $("dlgBody").querySelectorAll(`input[name=pplB][value^="${e.target.value}|"]`).forEach(x => { x.checked = e.target.checked; x.disabled = e.target.checked; x.parentElement.classList.toggle("dim", e.target.checked); });
     if (e.target.name === "pplAll") $("dlgBody").querySelectorAll("input[name=ppl]").forEach(x => { x.checked = e.target.checked; x.disabled = e.target.checked; x.parentElement.classList.toggle("dim", e.target.checked); });
   });
 }
