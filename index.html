@@ -882,7 +882,7 @@
   .vf-conv{text-align:center;font-size:11px;color:var(--text-sub);font-weight:700;margin:4px 0}
   .hfun.two .hf-row{grid-template-columns:72px minmax(0,1fr) 84px}.hf-row b small{font-size:11px;font-weight:600;color:var(--text-sub);margin-left:4px}
   .hf-p{text-align:center;font-size:11px;color:var(--text-sub);margin:-2px 0 8px}
-  .smp-t td.num b{font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}.smp-t th small{display:block;font-weight:500;font-size:10px}
+  .smp-t td.num{white-space:nowrap}.smp-t td.num b{font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}.smp-t th small{display:block;font-weight:500;font-size:10px}.smp-t .st-m{display:inline;margin-top:0;font-size:11px;font-weight:600;color:var(--text-sub);margin-left:4px;font-variant-numeric:tabular-nums}
   .smp-t .st-r{display:inline-block;min-width:38px;margin-left:6px;font-size:11px;font-weight:700;color:var(--text-sub);font-variant-numeric:tabular-nums}
   .smp-t .st-r.hi{color:#1F7A4D}.smp-t .st-r.lo{color:var(--s-critical)}.smp-t tfoot td{font-weight:800;border-top:2px solid var(--line)}
   .vf-tot{text-align:center;font-size:12px;color:var(--text);margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
@@ -6585,13 +6585,13 @@ function smpTeacherHTML(bs){
   }
   const L = [...rows.values()].filter(r => Object.values(r.c).some(c => c.n)).sort((a, z) => (BRANCH_KEYS.indexOf(a.b) - BRANCH_KEYS.indexOf(z.b)) || (z.c["3"].n / (z.c["3"].len || 1)) - (a.c["3"].n / (a.c["3"].len || 1)) || z.c.cur.n - a.c.cur.n || a.t.localeCompare(z.t, "ko"));
   if (!L.length) return `<p class="empty">샘플 수업 기록이 아직 없어요.</p>`;
-  const cell = (c, k) => { const avg = k !== "cur" && k !== "prev", n = avg ? (c.len ? c.n / c.len : 0) : c.n, rate = c.n ? Math.round(c.reg / c.n * 100) : null;
-    return `<td class="num" data-tip="${esc(`${avg ? `${c.len}개월 합계 ` : ""}샘플 ${c.n}회 · 등록 ${c.reg}명`)}"><b>${smpNum(n)}</b><span class="st-r ${rate == null ? "na" : rate >= 60 ? "hi" : rate < 30 ? "lo" : ""}">${rate == null ? "-" : rate + "%"}</span></td>`; };
+  const cell = (c, k) => { const avg = k !== "cur" && k !== "prev", rate = c.n ? Math.round(c.reg / c.n * 100) : null;
+    return `<td class="num" data-tip="${esc(`${avg ? `${c.len}개월 누적 ` : ""}샘플 ${c.n}회 · 등록 ${c.reg}명${avg ? `\n월평균 샘플 ${smpNum(c.len ? c.n / c.len : 0)}회 · 등록 ${smpNum(c.len ? c.reg / c.len : 0)}명` : ""}`)}"><b>${c.n}</b>${avg ? `<small class="st-m">월 ${smpNum(c.len ? c.n / c.len : 0)}</small>` : ""}<span class="st-r ${rate == null ? "na" : rate >= 60 ? "hi" : rate < 30 ? "lo" : ""}">${rate == null ? "-" : rate + "%"}</span></td>`; };
   const tot = k => { const s = L.reduce((a, r) => ({ n: a.n + r.c[k].n, reg: a.reg + r.c[k].reg }), { n:0, reg:0 }), len = Math.max(0, ...bs.map(b => smpMonths(k, smpFirstYm(smpCache[b].items)).length)); return cell({ ...s, len }, k); };
-  return `<div class="tbl-wrap"><table class="ttable smp-t"><thead><tr><th>선생님</th>${FUN_PERIODS.map(([k, l]) => `<th class="num">${l}${k === "cur" ? "<small>진행 중</small>" : /^\d+$/.test(k) ? "<small>월평균</small>" : ""}</th>`).join("")}</tr></thead>
+  return `<div class="tbl-wrap"><table class="ttable smp-t"><thead><tr><th>선생님</th>${FUN_PERIODS.map(([k, l]) => `<th class="num">${l}${k === "cur" ? "<small>진행 중</small>" : /^\d+$/.test(k) ? "<small>누적 · 월평균</small>" : ""}</th>`).join("")}</tr></thead>
     <tbody>${L.map(r => `<tr><td>${multi ? `<span class="tagb">${SHORT[r.b]}</span>` : ""}${esc(r.t)}</td>${FUN_PERIODS.map(([k]) => cell(r.c[k], k)).join("")}</tr>`).join("")}</tbody>
     <tfoot><tr><td>합계</td>${FUN_PERIODS.map(([k]) => tot(k)).join("")}</tr></tfoot></table></div>
-    <p class="fnote">칸마다 <b>샘플 수업 횟수</b>(3·6·12개월은 월평균) · <b>등록률</b>(샘플 후 등록 ÷ 샘플 수업). 스케줄 매니저 샘플관리에서 예약한 반의 선생님, 샘플 날짜가 지난 것만 세요. 평균에는 진행 중인 이번 달을 넣지 않아요.</p>`;
+    <p class="fnote">칸마다 <b>샘플 수업 횟수</b>(3·6·12개월은 큰 숫자가 누적, '월'이 한 달 평균) · <b>등록률</b>(샘플 후 등록 ÷ 샘플 수업). 스케줄 매니저 샘플관리에서 예약한 반의 선생님, 샘플 날짜가 지난 것만 세요. 평균에는 진행 중인 이번 달을 넣지 않아요.</p>`;
 }
 
 /* ── 오늘의 체크 포인트 (홈에 표시): 원생 명단에서 뽑은 확인 대상 ── */
