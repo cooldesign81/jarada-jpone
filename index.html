@@ -2968,7 +2968,7 @@ function calHTML(mode){
           return [...one.map(g => ({ grp:g, title:grpChipTxt(g) })), ...(rn ? [{ rt:true, title:`루틴 ${rd}/${rn}`, late: key < today && rd < rn }] : [])]; })()
         : [...tk.one.map(t => ({ task:t, title:t.title })), ...(tk.rt.length ? [{ rt:tk.rt, title:`루틴 ${tk.rt.filter(t => t.status === "done").length}/${tk.rt.length}` }] : [])],
       plans = routinePlanOn(key, team),
-      evs = [...tEvs, ...plans.map(r => ({ plan:r, title:`${r.title}${team && state.branch === "all" ? ` · ${SHORT[r.branch]}` : ""}` })), ...leavesOn(key).map(l => ({ lv:l, title:`${l.name} ${LV_TYPE[l.type] || "휴가"}${l.status === "submitted" ? "(대기)" : ""}` })), ...bds.map(b => ({ bd:true, title:`${b.name} 생일` })), ...eventsOn(key)],
+      evs = [...tEvs, ...plans.map(r => ({ plan:r, title:`${r.title}${team && state.branch === "all" ? ` · ${r.allBr ? "대표" : SHORT[r.branch]}` : ""}` })), ...leavesOn(key).map(l => ({ lv:l, title:`${l.name} ${LV_TYPE[l.type] || "휴가"}${l.status === "submitted" ? "(대기)" : ""}` })), ...bds.map(b => ({ bd:true, title:`${b.name} 생일` })), ...eventsOn(key)],
       mine = gcalOn(key), n = evs.length + mine.length, dow = d.getDay(), hol = holidayOn(key) || eventsOn(key).find(e => e.kind === "hol")?.title || "";
     const numTxt = wk && (i === 0 || d.getDate() === 1) ? `${d.getMonth()+1}/${d.getDate()}` : d.getDate();
     const cls = ["day", !wk && d.getMonth() !== m && "out", dow === 0 && "sun", dow === 6 && "sat", hol && "hol", key === today && "today", key === sel && "sel"].filter(Boolean).join(" ");
@@ -3017,7 +3017,7 @@ function calHTML(mode){
           <span class="w">${esc(SHORT[g.branch] || "")}</span></div>`).join("")}
       ${selPlan.map(r => `<div class="ev"><span class="k task">루틴 예정</span>
           <span class="t">${esc(r.title)}<small>${esc(freqLabel(r))} · ${r.allStaff ? "전원" : esc((r.assignees || []).map(p => p.name).join(", "))}${r.needCheck ? " · 확인 필요" : ""} · 그날이 되면 업무가 생겨요</small></span>
-          <span class="w">${esc(SHORT[r.branch] || "")}</span>
+          <span class="w">${r.allBr ? "전체 원" : esc(SHORT[r.branch] || "")}</span>
           ${isMgr(r.branch) ? `<button type="button" class="icon-btn" data-act="wh-routine-edit" data-id="${esc(r.id)}">루틴 보기</button>` : ""}</div>`).join("")}
       ${selTasks.map(t => `<div class="ev"><span class="k task">${t.routineId ? "루틴" : "내 업무"}</span>
           <span class="t">${esc(t.title)}<small>${esc((WH_ST[t.status] || WH_ST.todo)[0])}${(t.checklist || []).length ? ` · 체크 ${whChecks(t).c}/${whChecks(t).n}` : ""}${t.needCheck ? " · 확인 필요" : ""}</small></span>
@@ -3380,7 +3380,7 @@ function whRow(t, { who = true } = {}){
   const { n, c } = whChecks(t), today = todayISO();
   return `<li><button type="button" class="wh-item ${t.status}" data-act="wh-open" data-id="${esc(t.id)}">
     <span class="wh-t">${t.routineId ? `<span class="tagk">루틴</span>` : ""}${t.missionId ? `<span class="tagk">미션 · ${esc(mTypeLabel(t.mType))}</span>` : ""}${t.needCheck ? `<span class="tagb">확인 필요</span>` : ""}<b>${esc(t.title)}</b></span>
-    <span class="wh-m">${stPill(t)}${who ? `<span>${esc(t.assigneeName || "")}</span>` : ""}${state.branch === "all" ? `<span>${SHORT[t.branch] || ""}</span>` : ""}
+    <span class="wh-m">${stPill(t)}${who ? `<span>${esc(t.assigneeName || "")}</span>` : ""}${state.branch === "all" || t.allBr ? `<span>${t.allBr ? "전체 원" : SHORT[t.branch] || ""}</span>` : ""}
       ${n ? `<span class="wh-ck">☑ ${c}/${n}</span>` : ""}${(t.files || []).length ? `<span>📎 ${t.files.length}</span>` : ""}
       ${t.due && t.status !== "done" ? `<span class="due ${whOpenPast(t) ? "late" : t.due === today ? "today" : ""}">${t.routineId ? md(t.due) + " " : ""}${dueLabel(t.due)}</span>` : ""}
       ${t.status === "done" && t.doneAt ? `<span>${mdOfMs(t.doneAt)} 완료</span>` : ""}${t.status === "todo" ? whSeenTag(t, false) : ""}</span>
@@ -3472,7 +3472,7 @@ function whRoutinesHTML(){
   if (!show.length) return `<div class="soon"><h2>${mineOnly ? "나에게 배정된 루틴이 없어요" : "아직 루틴이 없어요"}</h2><p>${mineOnly ? "관리자가 루틴을 만들면 여기에 나와요." : "매일 오픈·마감 점검, 주간 재료 점검처럼 반복되는 일을 '루틴 만들기'로 등록하면 그날 업무가 자동으로 생겨요."}</p></div>`;
   return `<section class="card"><ul class="wh-list">${show.map(r => `<li><button type="button" class="wh-item ${r.active ? "" : "off"}" ${isMgr(r.branch) ? `data-act="wh-routine-edit" data-id="${esc(r.id)}"` : "disabled"}>
       <span class="wh-t"><span class="tagk">${esc(freqLabel(r))}</span>${r.needCheck ? `<span class="tagb">확인 필요</span>` : ""}<b>${esc(r.title)}</b>${r.active ? "" : `<span class="tagb">멈춤</span>`}</span>
-      <span class="wh-m"><span>${r.allStaff ? "전원" : esc((r.assignees || []).map(p => p.name).join(", "))}</span>${state.branch === "all" ? `<span>${SHORT[r.branch]}</span>` : ""}${(r.checklist || []).length ? `<span class="wh-ck">☑ ${r.checklist.length}개 항목</span>` : ""}</span></button></li>`).join("")}</ul>
+      <span class="wh-m"><span>${r.allStaff ? "전원" : esc((r.assignees || []).map(p => p.name).join(", "))}</span>${state.branch === "all" || r.allBr ? `<span>${r.allBr ? "전체 원" : SHORT[r.branch]}</span>` : ""}${(r.checklist || []).length ? `<span class="wh-ck">☑ ${r.checklist.length}개 항목</span>` : ""}</span></button></li>`).join("")}</ul>
     <p class="fnote">루틴은 그날 업무로 자동으로 생겨요(지난 7일 중 빠진 날 포함). 루틴을 바꾸면 앞으로 생기는 업무부터 바뀌고, 이미 생긴 업무는 그대로예요.</p></section>`;
 }
 
@@ -3620,8 +3620,9 @@ function routineForm(r){
   const b0 = r?.branch || (bOpts.includes(state.branch) ? state.branch : bOpts[0]);
   // 전체 원: 원마다 같은 루틴을 하나씩 만들고, 담당자는 각 원 '전원'으로 고정
   const pplAllBranches = () => `<div class="fld"><span>담당자 <small>원마다 '전원'을 고르거나 사람을 골라요. 고른 사람이 없는 원에는 루틴이 생기지 않아요</small></span>
-    <div class="wh-ppl"><label class="all"><input type="checkbox" name="pplEvery">세 원 모두 전원</label></div>
-    ${bOpts.map(b => `<div class="wh-pplg" data-b="${b}"><b>${esc(BRANCHES[b])}</b><div class="wh-ppl"><label class="all"><input type="checkbox" name="pplAllB" value="${b}">전원</label>${whPeople(b).map(p => `<label><input type="checkbox" name="pplB" value="${b}|${esc(p.email)}" data-name="${esc(p.name)}">${esc(p.name)}</label>`).join("")}</div></div>`).join("")}</div>`;
+    <div class="wh-ppl"><label class="all"><input type="checkbox" name="pplEvery">세 원 모두 전원</label>${state.isAdmin ? `<label class="all"><input type="checkbox" name="pplBoss">대표(나) · 전체 원 하나로</label>` : ""}</div>
+    ${state.isAdmin ? `<p class="hint small" style="margin:4px 0 0">'대표(나) · 전체 원 하나로'는 원마다 따로가 아니라 대표님 업무가 하루에 하나만 생겨요.</p>` : ""}
+    ${bOpts.map(b => `<div class="wh-pplg" data-b="${b}"><b>${esc(BRANCHES[b])}</b><div class="wh-ppl"><label class="all"><input type="checkbox" name="pplAllB" value="${b}">전원</label>${whPeople(b).filter(p => !(state.isAdmin && p.email === myEmail())).map(p => `<label><input type="checkbox" name="pplB" value="${b}|${esc(p.email)}" data-name="${esc(p.name)}">${esc(p.name)}</label>`).join("")}</div></div>`).join("")}</div>`;
   const ppl = (b, sel, all) => b === "all" ? pplAllBranches() : `<div class="fld"><span>담당자 <small>사람마다 그날 업무가 따로 생겨요. '전원'은 나중에 들어온 직원도 자동 포함</small></span><div class="wh-ppl">
     <label class="all"><input type="checkbox" name="pplAll" ${all ? "checked" : ""}>전원</label>${whPeople(b).map(p => `<label class="${all ? "dim" : ""}"><input type="checkbox" name="ppl" value="${esc(p.email)}" data-name="${esc(p.name)}" ${all || sel.includes(p.email) ? "checked" : ""} ${all ? "disabled" : ""}>${esc(p.name)}</label>`).join("") || `<span class="hint">이 원에 등록된 직원 계정이 없어요.</span>`}</div></div>`;
   const fq = r?.freq || "daily";
@@ -3649,16 +3650,18 @@ function routineForm(r){
       // 전체 원: 원마다 전원 또는 고른 사람으로 루틴을 하나씩
       const perB = branch === "all" ? bOpts.map(b => ({ b, all: !!form.querySelector(`input[name=pplAllB][value="${b}"]`)?.checked,
         who: [...form.querySelectorAll("input[name=pplB]:checked")].filter(x => x.value.startsWith(b + "|")).map(x => ({ email: x.value.slice(b.length + 1), name: x.dataset.name })) })).filter(x => x.all || x.who.length) : [];
-      if (branch === "all" && !perB.length) return formErr("원마다 '전원'을 고르거나 담당자를 한 명 이상 골라 주세요.");
+      const boss = branch === "all" && state.isAdmin && !!form.querySelector("input[name=pplBoss]")?.checked;
+      if (branch === "all" && !perB.length && !boss) return formErr("원마다 '전원'을 고르거나 담당자를 한 명 이상 골라 주세요.");
       if (branch !== "all" && !allStaff && !assignees.length) return formErr("담당자를 한 명 이상 골라 주세요.");
       if (freq === "weekly" && !days.length) return formErr("요일을 하나 이상 골라 주세요.");
       const data = { title, branch, freq, days, dom, assignees, allStaff, desc: form.elements.desc.value.trim(), start: val(form, "start") || todayISO(),
         checklist: form.elements.checklist.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 30),
         needCheck: form.elements.needCheck.checked, skipHol: form.elements.skipHol.checked, active: r ? form.elements.active.checked : true };
       if (r) await DB.update("routines", r.id, data);
-      else if (branch === "all") { const gid = `g${Date.now().toString(36)}`; for (const x of perB) await DB.add("routines", { ...data, branch: x.b, allStaff: x.all, assignees: x.all ? [] : x.who, groupId: gid }); }
+      else if (branch === "all") { const gid = `g${Date.now().toString(36)}`; for (const x of perB) await DB.add("routines", { ...data, branch: x.b, allStaff: x.all, assignees: x.all ? [] : x.who, groupId: gid });
+        if (boss) await DB.add("routines", { ...data, branch: bOpts[0], allStaff: false, assignees: [{ email: myEmail(), name: writerName() || "대표" }], allBr: true, groupId: gid }); }
       else await DB.add("routines", data);
-      toast(r ? "루틴을 수정했어요. 앞으로 생기는 업무부터 바뀌어요." : branch === "all" ? `${perB.map(x => SHORT[x.b]).join("·")}에 루틴을 하나씩 만들었어요. 오늘 해당하면 바로 업무가 생겨요.` : "루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.");
+      toast(r ? "루틴을 수정했어요. 앞으로 생기는 업무부터 바뀌어요." : branch === "all" ? `${[...perB.map(x => SHORT[x.b]), ...(boss ? ["대표(전체 원)"] : [])].join("·")} 루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.` : "루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.");
       setTimeout(genRoutineTasks, 600);
     },
     onDelete: r && (async () => { await DB.remove("routines", r.id); toast("루틴을 지웠어요. 이미 생긴 업무는 남아 있어요."); }),
@@ -3697,7 +3700,7 @@ async function genRoutineTasks(){
           const id = `r_${r.id}_${d}_${whKey(p.email)}`; if (have.has(id)) continue;
           have.add(id);
           try { await DB.createOnce("tasks", id, { title:r.title, branch:r.branch, due:d, desc:r.desc || "", checklist:r.checklist || [], needCheck:!!r.needCheck,
-            assignee:p.email, assigneeName:p.name, status:"todo", checks:(r.checklist || []).map(() => false), files:[], note:"", routineId:r.id, runDate:d,
+            assignee:p.email, assigneeName:p.name, status:"todo", checks:(r.checklist || []).map(() => false), files:[], note:"", routineId:r.id, runDate:d, ...(r.allBr ? { allBr:true } : {}),
             log:[{ at:Date.now(), by:"루틴", act:`루틴으로 생성 (${freqLabel(r)})` }] }); } catch (err) { console.warn("루틴 업무 생성 실패", id, err.code || err); }
         }
       }
