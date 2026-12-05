@@ -909,6 +909,7 @@
   .hk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;font-size:11px;font-weight:800;margin-right:6px;vertical-align:2px;flex:0 0 auto}
   .hk-T{background:var(--slot-navy,#1E3A5F);color:#fff}.hk-M{background:#4A4A4A;color:#fff}.hk-S{background:var(--brand-yellow,#FECD3F);color:var(--ink,#222)}
   .wh-seen{color:#1F7A4D;font-weight:700}.wh-unseen{color:#9A5B00;font-weight:700;background:#FFF3DC;border-radius:4px;padding:0 6px}
+  .wh-who-sel{width:auto;max-width:160px;margin-left:auto}
   .whpop{list-style:none;margin:0;padding:0;display:grid;gap:8px}
   .whpop-b{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;border:1px solid var(--line);border-left:4px solid var(--brand-orange);background:#fff;border-radius:8px;padding:10px 12px;font:inherit;cursor:pointer}
   .whpop-b:hover{background:#FFF8E6}.whpop-b b{font-size:15px;color:var(--ink)}
@@ -3373,13 +3374,14 @@ function whRow(t, { who = true } = {}){
 
 function workHubHTML(){
   if (state.whView === "review" && !anyMgr()) state.whView = "mine";
-  if (state.whView === "board" && !anyMgr()) state.whView = "mine";
+  if ((state.whView === "board" || state.whView === "list") && !anyMgr()) state.whView = "mine";
   const v = state.whView, vis = state.tasks.filter(t => visible(t) && t.status !== "canceled");
   const mine = vis.filter(whMine), mineOpen = mine.filter(t => WH_OPEN.includes(t.status));
   const reviewQ = vis.filter(t => t.status === "submitted" && isMgr(t.branch) && (t.assignee !== myEmail() || state.isAdmin));
-  const tabs = [["mine", `내 업무 ${mineOpen.length}`], ...(anyMgr() ? [["board", "원 전체 현황"], ["review", `확인함 ${reviewQ.length}`]] : []), ["shared", "결과 공유"], ["routines", "루틴"]];
+  const tabs = [["mine", `내 업무 ${mineOpen.length}`], ...(anyMgr() ? [["list", "업무 목록"], ["board", "원 전체 현황"], ["review", `확인함 ${reviewQ.length}`]] : []), ["shared", "결과 공유"], ["routines", "루틴"]];
   let body = "";
   if (v === "mine") body = whMineHTML(mine);
+  else if (v === "list") body = whListHTML(vis);
   else if (v === "board") body = whBoardHTML(vis);
   else if (v === "review") body = reviewQ.length ? `<section class="card"><div class="card-h"><h2>확인 대기<span class="sub">제출 순서</span></h2></div>
       <ul class="wh-list">${reviewQ.sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0)).map(t => whRow(t)).join("")}</ul></section>`
@@ -3416,16 +3418,23 @@ function whBoardHTML(vis){
       ${ppl.some(p => list.some(t => t.assignee === p.email)) ? `<div class="tbl-wrap"><table class="ttable wh-board"><thead><tr><th>담당자</th><th class="num">남은 업무</th><th class="num">오늘까지</th><th class="num">지연</th><th class="num">확인 대기</th><th class="num">보완 요청</th><th class="num">놓친 루틴</th><th class="num">최근 7일 완료</th></tr></thead><tbody>
       ${ppl.filter(p => list.some(t => t.assignee === p.email)).map(p => { const L = list.filter(t => t.assignee === p.email), O = L.filter(t => WH_OPEN.includes(t.status));
         const n = k => k, late = O.filter(whLate).length;
-        return `<tr class="${who === p.email ? "on" : ""}"><td><button type="button" class="linkish" data-act="wh-who" data-id="${esc(p.email)}">${esc(p.name)}</button></td>
+        return `<tr><td><button type="button" class="linkish" data-act="wh-who" data-id="${esc(p.email)}" title="${esc(p.name)} 업무 목록 보기">${esc(p.name)}</button></td>
           <td class="num">${O.length}</td><td class="num">${O.filter(t => t.due && t.due <= today).length}</td><td class="num ${late ? "warn" : ""}">${late}</td>
           <td class="num">${O.filter(t => t.status === "submitted").length}</td><td class="num">${O.filter(t => t.status === "revise").length}</td><td class="num">${O.filter(whMissed).length}</td>
           <td class="num">${n(L.filter(t => t.status === "done" && t.doneAt && isoOf(new Date(t.doneAt)) >= wk0).length)}</td></tr>`; }).join("")}</tbody></table></div>`
         : `<p class="empty">아직 배정된 업무가 없어요.</p>`}</section>`;
   }).join("");
+  return rows + `<p class="hint small">선생님 이름을 누르면 그 선생님의 업무 목록으로 가요.</p>`;
+}
+// 업무 목록 (관리자): 원 전체 현황에서 따로 뺀 탭. 담당자·상태로 거름
+function whListHTML(vis){
+  const bs = visBranches().filter(isMgr), f = state.whFilter, who = state.whWho;
+  const ppl = []; bs.forEach(b => whPeople(b).forEach(p => { if (!ppl.some(x => x.email === p.email) && vis.some(t => t.assignee === p.email && t.branch === b)) ppl.push(p); }));
   const F = { open:t => WH_OPEN.includes(t.status) && !whMissed(t), late:whLate, missed:whMissed, submitted:t => t.status === "submitted", revise:t => t.status === "revise", done:t => t.status === "done" };
   const list = vis.filter(t => bs.includes(t.branch) && (!who || t.assignee === who) && F[f](t)).sort(f === "done" ? (a, b) => (b.doneAt || 0) - (a.doneAt || 0) : whSort).slice(0, 150);
   const whoName = who && (state.tasks.find(t => t.assignee === who)?.assigneeName || state.members.find(m => m.id === who)?.name || who);
-  return rows + `<section class="card"><div class="card-h"><h2>업무 목록${whoName ? `<span class="sub">${esc(whoName)} <button type="button" class="linkish" data-act="wh-who" data-id="">전체 보기</button></span>` : ""}</h2>
+  return `<section class="card"><div class="card-h"><h2>업무 목록${whoName ? `<span class="sub">${esc(whoName)} <button type="button" class="linkish" data-act="wh-who" data-id="">전체 보기</button></span>` : ""}</h2>
+      <select class="inp sm wh-who-sel" data-wh-who aria-label="담당자"><option value="">담당자 전체</option>${ppl.map(p => `<option value="${esc(p.email)}" ${who === p.email ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
       <div class="seg2 sm">${[["open","남은 업무"],["late","지연"],["submitted","확인 대기"],["revise","보완 요청"],["missed","놓친 루틴"],["done","완료"]].map(([k, l]) => `<button type="button" data-act="wh-filter" data-f="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div></div>
     ${list.length ? `<ul class="wh-list">${list.map(t => whRow(t)).join("")}</ul>` : `<p class="empty">해당하는 업무가 없어요.</p>`}</section>`;
 }
@@ -4865,9 +4874,9 @@ $("view").addEventListener("click", e => {
     case "mh-eval": { const t = state.tasks.find(x => x.id === id); if (t) evalDialog(t); break; }
     case "wh-view": state.whView = el.dataset.v; renderView(); break;
     case "wh-filter": state.whFilter = el.dataset.f; renderView(); break;
-    case "wh-who": state.whWho = id || ""; renderView(); break;
+    case "wh-who": state.whWho = id || ""; state.whView = "list"; renderView(); break;
     case "wh-routine-new": routineForm(null); break;
-    case "go-wh": state.whView = el.dataset.v; if (el.dataset.f) state.whFilter = el.dataset.f; goTab("todo"); break;
+    case "go-wh": state.whView = el.dataset.v === "board" && el.dataset.f ? "list" : el.dataset.v; if (el.dataset.f) state.whFilter = el.dataset.f; goTab("todo"); break;
     case "wh-routine-edit": routineForm(state.routines.find(x => x.id === id)); break;
     case "folder": state.folder = id; renderView(); break;
     case "pick": $("filePick").click(); break;
@@ -4929,6 +4938,7 @@ $("view").addEventListener("click", e => {
   }
 });
 $("view").addEventListener("change", async e => {
+  if (e.target.matches?.("[data-wh-who]")) { state.whWho = e.target.value; renderView({ keepFocus:true }); return; }
   if (e.target.matches?.("select[data-exp]")) { e.target.dispatchEvent(new Event("input", { bubbles:true })); renderView({ keepFocus:true }); return; }
   if (e.target.matches?.("input.exp-in.num")) { const v = expNum(e.target.value); e.target.value = e.target.value === "" ? "" : (e.target.classList.contains("exp-n") ? String(v) : expWon(v)); }
   const cb = e.target.closest("[data-todo-id]"); if (!cb) return;
