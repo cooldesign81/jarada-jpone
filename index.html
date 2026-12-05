@@ -3603,13 +3603,15 @@ function taskDialog(t){
 function routineForm(r){
   const bOpts = r ? [r.branch] : mgrBranches(); if (!bOpts.length) return;
   const b0 = r?.branch || (bOpts.includes(state.branch) ? state.branch : bOpts[0]);
-  const ppl = (b, sel, all) => `<div class="fld"><span>담당자 <small>사람마다 그날 업무가 따로 생겨요. '전원'은 나중에 들어온 직원도 자동 포함</small></span><div class="wh-ppl">
+  // 전체 원: 원마다 같은 루틴을 하나씩 만들고, 담당자는 각 원 '전원'으로 고정
+  const pplAllBranches = () => `<div class="fld"><span>담당자</span><div class="wh-ppl"><label class="all"><input type="checkbox" name="pplAll" checked disabled>전원</label></div><p class="hint small">${bOpts.map(b => BRANCHES[b]).join(", ")}에 같은 루틴이 하나씩 생기고, 각 원의 모든 직원에게 업무가 생겨요. 만든 뒤에는 원마다 따로 고칠 수 있어요.</p></div>`;
+  const ppl = (b, sel, all) => b === "all" ? pplAllBranches() : `<div class="fld"><span>담당자 <small>사람마다 그날 업무가 따로 생겨요. '전원'은 나중에 들어온 직원도 자동 포함</small></span><div class="wh-ppl">
     <label class="all"><input type="checkbox" name="pplAll" ${all ? "checked" : ""}>전원</label>${whPeople(b).map(p => `<label class="${all ? "dim" : ""}"><input type="checkbox" name="ppl" value="${esc(p.email)}" data-name="${esc(p.name)}" ${all || sel.includes(p.email) ? "checked" : ""} ${all ? "disabled" : ""}>${esc(p.name)}</label>`).join("") || `<span class="hint">이 원에 등록된 직원 계정이 없어요.</span>`}</div></div>`;
   const fq = r?.freq || "daily";
   openForm({
     title: r ? "루틴 수정" : "루틴 만들기",
     fields: `${fText("루틴 이름", "title", r?.title, 'required maxlength="100" placeholder="예: 마감 점검 (도구 정리·재료 보관·다음 수업 준비)"')}
-      <div class="row2">${bOpts.length > 1 ? fSelect("원", "branch", bOpts.map(b => [b, BRANCHES[b]]), b0) : `<div class="fld"><span>원</span><div class="inp ro">${BRANCHES[b0]}</div><input type="hidden" name="branch" value="${b0}"></div>`}
+      <div class="row2">${bOpts.length > 1 ? fSelect("원", "branch", [...(r ? [] : [["all", `전체 원 (${bOpts.map(b => SHORT[b]).join("·")} 각각)`]]), ...bOpts.map(b => [b, BRANCHES[b]])], b0) : `<div class="fld"><span>원</span><div class="inp ro">${BRANCHES[b0]}</div><input type="hidden" name="branch" value="${b0}"></div>`}
         ${fSelect("반복", "freq", [["daily","매일"],["weekly","매주 정한 요일"],["monthly","매월 정한 날"]], fq)}</div>
       <div class="fld wh-days" ${fq === "weekly" ? "" : "hidden"}><span>요일</span><div class="wh-ppl">${[1,2,3,4,5,6,0].map(d => `<label><input type="checkbox" name="dow" value="${d}" ${(r?.days || [2,3,4,5,6]).includes(d) ? "checked" : ""}>${DOW[d]}</label>`).join("")}</div></div>
       <div class="wh-dom" ${fq === "monthly" ? "" : "hidden"}>${fText("매월 며칠", "dom", r?.dom ?? 25, 'type="number" min="1" max="28"')}</div>
@@ -3623,7 +3625,7 @@ function routineForm(r){
     saveLabel: r ? "수정 저장" : "루틴 만들기",
     async onSave(form){
       const branch = val(form, "branch"), title = val(form, "title");
-      const allStaff = !!form.querySelector("input[name=pplAll]")?.checked;
+      const allStaff = branch === "all" || !!form.querySelector("input[name=pplAll]")?.checked;
       const assignees = allStaff ? [] : [...form.querySelectorAll("input[name=ppl]:checked")].map(x => ({ email:x.value, name:x.dataset.name }));
       const freq = val(form, "freq"), days = [...form.querySelectorAll("input[name=dow]:checked")].map(x => +x.value), dom = Math.min(28, Math.max(1, +val(form, "dom") || 1));
       if (!title) return formErr("루틴 이름을 넣어 주세요.");
@@ -3632,8 +3634,10 @@ function routineForm(r){
       const data = { title, branch, freq, days, dom, assignees, allStaff, desc: form.elements.desc.value.trim(), start: val(form, "start") || todayISO(),
         checklist: form.elements.checklist.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 30),
         needCheck: form.elements.needCheck.checked, skipHol: form.elements.skipHol.checked, active: r ? form.elements.active.checked : true };
-      if (r) await DB.update("routines", r.id, data); else await DB.add("routines", data);
-      toast(r ? "루틴을 수정했어요. 앞으로 생기는 업무부터 바뀌어요." : "루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.");
+      if (r) await DB.update("routines", r.id, data);
+      else if (branch === "all") { const gid = `g${Date.now().toString(36)}`; for (const b of bOpts) await DB.add("routines", { ...data, branch: b, groupId: gid }); }
+      else await DB.add("routines", data);
+      toast(r ? "루틴을 수정했어요. 앞으로 생기는 업무부터 바뀌어요." : branch === "all" ? `${bOpts.length}개 원에 루틴을 하나씩 만들었어요. 오늘 해당하면 바로 업무가 생겨요.` : "루틴을 만들었어요. 오늘 해당하면 바로 업무가 생겨요.");
       setTimeout(genRoutineTasks, 600);
     },
     onDelete: r && (async () => { await DB.remove("routines", r.id); toast("루틴을 지웠어요. 이미 생긴 업무는 남아 있어요."); }),
