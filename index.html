@@ -880,6 +880,7 @@
   .vf-bar{height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums;min-width:40px}
   .vf-l{font-size:12px;color:var(--text);margin-top:3px;font-weight:600}
   .vf-conv{text-align:center;font-size:11px;color:var(--text-sub);font-weight:700;margin:4px 0}
+  .hfun.two .hf-row{grid-template-columns:72px minmax(0,1fr) 84px}.hf-row b small{font-size:11px;font-weight:600;color:var(--text-sub);margin-left:4px}
   .hf-p{text-align:center;font-size:11px;color:var(--text-sub);margin:-2px 0 8px}
   .smp-t td.num b{font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}.smp-t th small{display:block;font-weight:500;font-size:10px}
   .smp-t .st-r{display:inline-block;min-width:38px;margin-left:6px;font-size:11px;font-weight:700;color:var(--text-sub);font-variant-numeric:tabular-nums}
@@ -6470,7 +6471,7 @@ const FUNNEL_C = ["#E4D9FB","#C3AEF7","#9F7DF0","#7B52E4","#5527C2"];
 const SMP_REG = ["registered","unpaidWait","classWaiting","classConfirmed","registeredCancelled"];
 const SMP_REGULAR = ["registered","classWaiting","classConfirmed"];
 const SMP_OUT = [...SMP_REG, "notRegistered"];
-const FUN_PERIODS = [["cur", "이번 달"], ["prev", "지난달"], ["3", "3개월 평균"], ["6", "6개월 평균"], ["12", "12개월 평균"]];
+const FUN_PERIODS = [["cur", "이번 달"], ["prev", "지난달"], ["3", "3개월"], ["6", "6개월"], ["12", "12개월"]];
 const funKey = () => FUN_PERIODS.some(x => x[0] === state.funP) ? state.funP : "3";
 const funLabel = () => FUN_PERIODS.find(x => x[0] === funKey())[1];
 const smpCache = {};
@@ -6538,7 +6539,7 @@ function smpPeriodNote(k, months){
   const want = k === "cur" || k === "prev" ? 1 : +k;
   if (!months.length) return "기록 없음";
   const r = `${+months[0].slice(5)}월${months.length > 1 ? `~${+months.at(-1).slice(5)}월` : ""}`;
-  return k === "cur" ? `${r} 진행 중` : months.length < want ? `${r} · 기록이 있는 ${months.length}개월 평균` : k === "prev" ? r : `${r} 월평균`;
+  return k === "cur" ? `${r} 진행 중` : months.length < want ? `${r} · 기록이 있는 ${months.length}개월` : k === "prev" ? r : `${r} · ${months.length}개월`;
 }
 function smpStatusBox(bs){
   const need = bs.filter(b => !DEMO && link[b]?.status !== "ok");
@@ -6552,18 +6553,18 @@ function funnelHTML(bs){
   const box = smpStatusBox(bs); if (box) return box;
   const k = funKey(), avg = k !== "cur" && k !== "prev";
   const cols = bs.map(b => { const items = smpCache[b].items, months = smpMonths(k, smpFirstYm(items)), raw = smpFunnel(items, months);
-    return { b, months, raw, f: avg ? smpAvg(raw, months.length) : raw }; });
+    return { b, months, raw, f: raw, mean: smpAvg(raw, months.length) }; });
   const top = Math.max(1, ...cols.map(c => c.f.inq));   // 원끼리 막대 길이를 비교할 수 있게 공통 기준
-  return `<div class="hfun-wrap" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(({ b, months, raw, f }) => `<div class="hfun">
+  return `<div class="hfun-wrap" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(({ b, months, raw, f, mean }) => `<div class="hfun${avg ? " two" : ""}">
       ${cols.length > 1 ? `<div class="hf-b">${esc(BRANCHES[b])}</div>` : ""}
       <div class="hf-p">${esc(smpPeriodNote(k, months))}</div>
       ${FUNNEL.map(([key, l], i) => { const v = f[key] || 0, pv = i ? f[FUNNEL[i - 1][0]] || 0 : null, lost = pv != null ? Math.max(0, pv - v) : 0;
         const rv = raw[key] || 0, rp = i ? raw[FUNNEL[i - 1][0]] || 0 : null, conv = rp != null ? (rp ? Math.round(rv / rp * 100) : 0) : null;
-        return `<div class="hf-row" data-tip="${esc(`${BRANCHES[b]} · ${l}\n${avg ? `월평균 ${smpNum(v)}명 (합계 ${rv}명)` : `${rv}명`}${conv != null ? `\n앞 단계에서 ${avg ? "월평균 " : ""}${smpNum(lost)}명 빠짐 (전환 ${conv}%)` : ""}`)}">
-            <span class="hf-l">${l}</span><span class="hf-bar"><i style="width:${v / top * 100}%;background:${FUNNEL_C[i]}"></i>${lost ? `<u style="width:${lost / top * 100}%"></u>` : ""}</span><b>${smpNum(v)}</b></div>
-          ${conv != null ? `<div class="hf-lost">${lost ? `−${smpNum(lost)}명 · ` : ""}전환 ${conv}%</div>` : `<div class="hf-gap"></div>`}`; }).join("")}
+        return `<div class="hf-row" data-tip="${esc(`${BRANCHES[b]} · ${l}\n${avg ? `전체 ${rv}명 · 월평균 ${smpNum(mean[key])}명` : `${rv}명`}${conv != null ? `\n앞 단계에서 ${lost}명 빠짐 (전환 ${conv}%)` : ""}`)}">
+            <span class="hf-l">${l}</span><span class="hf-bar"><i style="width:${v / top * 100}%;background:${FUNNEL_C[i]}"></i>${lost ? `<u style="width:${lost / top * 100}%"></u>` : ""}</span><b>${v}${avg ? `<small>월 ${smpNum(mean[key])}</small>` : ""}</b></div>
+          ${conv != null ? `<div class="hf-lost">${lost ? `−${lost}명${avg ? ` (월 ${smpNum(lost / (months.length || 1))})` : ""} · ` : ""}전환 ${conv}%</div>` : `<div class="hf-gap"></div>`}`; }).join("")}
       <div class="vf-tot">문의 → 입반확정 <b>${raw.inq ? Math.round(raw.conf / raw.inq * 100) : 0}%</b> · 문의 → 정규등록 <b>${raw.inq ? Math.round(raw.regular / raw.inq * 100) : 0}%</b></div></div>`).join("")}</div>
-    <p class="fnote">스케줄 매니저 샘플관리 기록, <b>문의한 달</b> 기준이에요. ${avg ? "숫자는 한 달 평균 인원이고, 진행 중인 이번 달은 평균에 넣지 않아요. " : k === "cur" ? "이번 달은 아직 진행 중이라 샘플·등록이 더 늘 수 있어요. " : ""}샘플 진행 = 샘플 날짜가 지났거나 결과가 적힌 아이 · 샘플 후 등록 = 등록완료·미입금등록·입반대기·입반확정·정규등록후취소 · 정규등록 = 등록완료·입반대기·입반확정(입금 끝) · 입반확정 = 입반확정. 회색 빗금 = 앞 단계에서 빠진 인원${cols.length > 1 ? ", 막대 길이는 원끼리 같은 기준" : ""}.</p>`;
+    <p class="fnote">스케줄 매니저 샘플관리 기록, <b>문의한 달</b> 기준이에요. ${avg ? "큰 숫자는 기간 전체 인원, 옆의 '월'은 한 달 평균이에요. 진행 중인 이번 달은 넣지 않아요. " : k === "cur" ? "이번 달은 아직 진행 중이라 샘플·등록이 더 늘 수 있어요. " : ""}샘플 진행 = 샘플 날짜가 지났거나 결과가 적힌 아이 · 샘플 후 등록 = 등록완료·미입금등록·입반대기·입반확정·정규등록후취소 · 정규등록 = 등록완료·입반대기·입반확정(입금 끝) · 입반확정 = 입반확정. 회색 빗금 = 앞 단계에서 빠진 인원${cols.length > 1 ? ", 막대 길이는 원끼리 같은 기준" : ""}.</p>`;
 }
 // 교사별 샘플 수업: 선생님 × (이번 달 · 지난달 · 3 · 6 · 12개월 평균) 샘플 수와 등록률
 function smpTeacherHTML(bs){
@@ -6587,7 +6588,7 @@ function smpTeacherHTML(bs){
   const cell = (c, k) => { const avg = k !== "cur" && k !== "prev", n = avg ? (c.len ? c.n / c.len : 0) : c.n, rate = c.n ? Math.round(c.reg / c.n * 100) : null;
     return `<td class="num" data-tip="${esc(`${avg ? `${c.len}개월 합계 ` : ""}샘플 ${c.n}회 · 등록 ${c.reg}명`)}"><b>${smpNum(n)}</b><span class="st-r ${rate == null ? "na" : rate >= 60 ? "hi" : rate < 30 ? "lo" : ""}">${rate == null ? "-" : rate + "%"}</span></td>`; };
   const tot = k => { const s = L.reduce((a, r) => ({ n: a.n + r.c[k].n, reg: a.reg + r.c[k].reg }), { n:0, reg:0 }), len = Math.max(0, ...bs.map(b => smpMonths(k, smpFirstYm(smpCache[b].items)).length)); return cell({ ...s, len }, k); };
-  return `<div class="tbl-wrap"><table class="ttable smp-t"><thead><tr><th>선생님</th>${FUN_PERIODS.map(([k, l]) => `<th class="num">${l}${k === "cur" ? "<small>진행 중</small>" : ""}</th>`).join("")}</tr></thead>
+  return `<div class="tbl-wrap"><table class="ttable smp-t"><thead><tr><th>선생님</th>${FUN_PERIODS.map(([k, l]) => `<th class="num">${l}${k === "cur" ? "<small>진행 중</small>" : /^\d+$/.test(k) ? "<small>월평균</small>" : ""}</th>`).join("")}</tr></thead>
     <tbody>${L.map(r => `<tr><td>${multi ? `<span class="tagb">${SHORT[r.b]}</span>` : ""}${esc(r.t)}</td>${FUN_PERIODS.map(([k]) => cell(r.c[k], k)).join("")}</tr>`).join("")}</tbody>
     <tfoot><tr><td>합계</td>${FUN_PERIODS.map(([k]) => tot(k)).join("")}</tr></tfoot></table></div>
     <p class="fnote">칸마다 <b>샘플 수업 횟수</b>(3·6·12개월은 월평균) · <b>등록률</b>(샘플 후 등록 ÷ 샘플 수업). 스케줄 매니저 샘플관리에서 예약한 반의 선생님, 샘플 날짜가 지난 것만 세요. 평균에는 진행 중인 이번 달을 넣지 않아요.</p>`;
