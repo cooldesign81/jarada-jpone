@@ -885,6 +885,7 @@
   .smp-t td.num{white-space:nowrap}.smp-t td.num b{font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}.smp-t th small{display:block;font-weight:500;font-size:10px}.smp-t .st-m{display:inline;margin-top:0;font-size:11px;font-weight:600;color:var(--text-sub);margin-left:4px;font-variant-numeric:tabular-nums}
   .smp-t .st-r{display:inline-block;min-width:38px;margin-left:6px;font-size:11px;font-weight:700;color:var(--text-sub);font-variant-numeric:tabular-nums}
   .smp-t .st-r.hi{color:#1F7A4D}.smp-t .st-r.lo{color:var(--s-critical)}.smp-t tfoot td{font-weight:800;border-top:2px solid var(--line)}
+  .inc-mem summary{cursor:pointer;list-style:none}.inc-mem summary h3{display:inline-block}.inc-mem summary::-webkit-details-marker{display:none}.inc-mem summary h3::before{content:"▸ ";color:var(--text-sub)}.inc-mem[open] summary h3::before{content:"▾ "}
   .vf-tot{text-align:center;font-size:12px;color:var(--text);margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
   .vf-tot b{font-size:15px;color:var(--ink)}
   .fun-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:14px;color:var(--ink)}
@@ -6890,18 +6891,22 @@ const INC_BASE = 4;
 const incLastDay = ym => `${ym}-${pad2(lastDayOf(ym))}`;
 function incSnapshot(rows, base){
   const cur = ymOf(base), months = [prevYm(prevYm(cur)), prevYm(cur), cur];
-  const first = months[0] + "-01", last = incLastDay(cur), totals = {};
+  const first = months[0] + "-01", last = incLastDay(cur), totals = {}, members = {};
   for (const ym of months){
-    const mE = incLastDay(ym), t = {};
+    const mE = incLastDay(ym), t = {}, mb = {};
     for (const r of rows){
       if (!r.teacher) continue;
-      if ((r.status === "재원" && (!r.start || r.start <= mE)) || (r.status === "퇴원" && r.end && r.end > mE && (!r.start || r.start <= mE))) t[r.teacher] = (t[r.teacher] || 0) + 1;
+      if ((r.status === "재원" && (!r.start || r.start <= mE)) || (r.status === "퇴원" && r.end && r.end > mE && (!r.start || r.start <= mE))) {
+        t[r.teacher] = (t[r.teacher] || 0) + 1;
+        // 총인원에 들어간 아이 (이름|요일|시간|상태|종료일) — 스케줄 매니저 인원과 맞춰 볼 때 씀
+        (mb[r.teacher] ||= []).push([r.name, r.day || "", r.time || "", r.status, r.end || ""].join("|"));
+      }
     }
-    totals[ym] = t;
+    totals[ym] = t; members[ym] = mb;
   }
   const keep = rows.filter(r => r.teacher && r.day && ((r.start && r.start >= first && r.start <= last && ["재원","퇴원","휴원","휴원대기","전출대기"].includes(r.status))
     || (r.status === "퇴원" && r.end && r.end >= first && r.end <= last) || r.status === "휴원" || r.status === "휴원대기"));
-  return { base, months, totals, rows: keep.map(r => ({ n:r.name, a:r.age ?? "", t:r.teacher, d:r.day, tm:r.time || "", st:r.status, s:r.start || "", e:r.end || "" })) };
+  return { base, months, totals, members, rows: keep.map(r => ({ n:r.name, a:r.age ?? "", t:r.teacher, d:r.day, tm:r.time || "", st:r.status, s:r.start || "", e:r.end || "" })) };
 }
 const incClosed = (b, d) => holidayOn(d) || state.events.some(e => (e.kind === "hol" || e.kind === "off") && (e.branch === "all" || e.branch === b) && occurs(e, d));
 const wdOf = d => WD[new Date(d + "T00:00:00").getDay()];
@@ -6946,7 +6951,7 @@ function incReport(b, ym){
   const inc = state.kpi?.[b]?.inc || state.kpiPriv?.[b]?.inc, sch = incCache[`${b}|${ym}`];
   if (!inc || !(inc.months || []).includes(ym)) return { missing:true };
   const mS = `${ym}-01`, mE = incLastDay(ym), mdS = d => d ? `${+d.slice(5, 7)}/${+d.slice(8)}` : "";
-  const T = new Map(), tOf = n => { if (!T.has(n)) T.set(n, { teacher:n, total: inc.totals?.[ym]?.[n] || 0, newL:[], lvL:[], outL:[], inL:[], extL:[], samples:0, leave:0, left:0 }); return T.get(n); };
+  const T = new Map(), tOf = n => { if (!T.has(n)) T.set(n, { teacher:n, total: inc.totals?.[ym]?.[n] || 0, members: inc.members?.[ym]?.[n] || null, newL:[], lvL:[], outL:[], inL:[], extL:[], samples:0, leave:0, left:0 }); return T.get(n); };
   Object.keys(inc.totals?.[ym] || {}).forEach(tOf);
   const ov = sch?.status === "ok" ? sch.overrides : {}, ad = sch?.status === "ok" ? sch.additions : {}, cls = sch?.status === "ok" ? sch.classes : {};
   // 휴원일 표시: 이름 → 그달 첫 표시 날짜
@@ -7054,12 +7059,25 @@ function incentiveHTML(bs){
     detail = `<div class="inc-det"><div class="inc-dh"><h3>${esc(t.teacher)} · ${y}년 ${m}월</h3><button type="button" class="btn btn-ghost btn-sm" data-act="inc-copy" data-v="${esc(t.teacher)}">이 선생님 복사</button></div>
       <p class="hint small">총인원 ${t.total} · 신규 ${t.newL.length} · 휴원 ${t.leave} · 퇴원 ${t.left} · 샘플 ${t.samples}</p>
       ${sec("신규명단", t.newL)}${sec("휴원생, 퇴원생", t.lvL)}${sec("이동 나간 원생", t.outL)}${sec("이동해온 원생 <small>최종엔 4 − 횟수</small>", t.inL, x => `${x.n} → ${INC_BASE - x.n}`)}${sec("연장", t.extL)}
+      ${incMembersHTML(t, y, m)}
       <div class="inc-f">최종 인센 수업횟수 = 신규 ${p.nw} + 휴원·퇴원 ${p.lv} + 이동 나간 ${p.out} + (4 − 이동해온) ${p.inn} − 연장 ${p.ext} = <b>${t.final}</b></div></div>`;
   }
   const unk = R.unknown.length ? `<div class="inc-unk"><b>반을 알 수 없어 계산에서 뺀 기록 ${R.unknown.length}건</b> — 직접 확인해 주세요<br>${R.unknown.map(u => `${+u.d.slice(5, 7)}/${+u.d.slice(8)} ${esc(u.what)} · ${esc(u.name)}`).join("<br>")}</div>` : "";
   return head + schNote + table + detail + unk + `
     <p class="hint small" style="margin-top:10px">수업 횟수 = 그 달 반 요일 중 시작일~종료일 사이 날짜 수 · 결석도 수업으로 셈 · 공휴일·원 휴가는 뺌 · 휴원은 스케줄 매니저 '휴원일' 표시 전날까지 (표시가 없으면 확인 필요) · 반이동·연장·샘플은 스케줄 매니저 기록</p>
     <div class="inc-acts"><button type="button" class="btn btn-primary btn-sm" data-act="inc-copy" data-v="" ${R.teachers.length ? "" : "disabled"}>${all ? `${esc(SHORT[b])} 전체 선생님 복사 (엑셀용)` : "내 인센티브 복사 (엑셀용)"}</button></div></section>`;
+}
+// 총인원 명단: 같은 아이가 여러 반(주 2회 등)으로 두 번 들어갔는지, 다음 달 퇴원 예정인지 보여 줌
+function incMembersHTML(t, y, m){
+  const mdS = d => d ? `${+d.slice(5, 7)}/${+d.slice(8)}` : "";
+  if (!t.members) return `<h3 class="inc-h">총인원 명단</h3><p class="hint small">원생 명단을 한 번 다시 올리면 총인원에 들어간 아이 명단이 여기 나와요.</p>`;
+  const L = t.members.map(x => { const [n, d, tm, st, e] = x.split("|"); return { n, d, tm, st, e }; });
+  const cnt = new Map(); L.forEach(x => cnt.set(x.n, (cnt.get(x.n) || 0) + 1));
+  const dupN = [...cnt.values()].filter(v => v > 1).reduce((a, v) => a + v - 1, 0), leaving = L.filter(x => x.st === "퇴원").length;
+  L.sort((a, z) => (cnt.get(z.n) > 1) - (cnt.get(a.n) > 1) || (a.st === "퇴원") - (z.st === "퇴원") || a.n.localeCompare(z.n, "ko"));
+  return `<details class="inc-mem"><summary><h3 class="inc-h">총인원 명단 <small>${L.length}줄 · 아이 ${cnt.size}명${dupN ? ` · <b class="warn">두 반 이상 ${dupN}줄</b>` : ""}${leaving ? ` · ${m}월 뒤 퇴원 ${leaving}명` : ""}</small></h3></summary>
+    <table class="ttable inc-l"><tbody>${L.map((x, i) => `<tr><td class="inc-i">${i + 1}</td><td>${esc(x.n)}${cnt.get(x.n) > 1 ? ` <small class="warn">두 반 이상</small>` : ""}${x.st === "퇴원" ? ` <small class="inc-k">퇴원 ${esc(mdS(x.e))}</small>` : ""}</td><td class="num">${esc(x.d)} ${esc(x.tm)}</td></tr>`).join("")}</tbody></table>
+    <p class="hint small">${y}년 ${m}월 말 기준: 재원(그 달 안에 시작) + 그 달 뒤에 퇴원한 아이. 휴원·휴원대기·전출대기는 빠져요. 원생 명단 한 줄 = 1명으로 세서, 두 반을 다니는 아이는 2로 들어가요.</p></details>`;
 }
 async function incCopy(teacher){
   const S = state.inc, b = S.b;
