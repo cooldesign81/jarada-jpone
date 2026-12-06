@@ -5715,8 +5715,10 @@ const ageLabel = k => k === "5" ? "5세 이하" : k === "13" ? "13세 이상" : 
 function buildSnapshot(rows, branch, base){
   const curYm = ymOf(base), months = [curYm];
   while (months.length < 12) months.unshift(prevYm(months[0]));
+  // 지난 달 재원: 명단에는 휴원 기간이 없어서, 지금 휴원 중인 아이는 지난 달에도 빼고 센다 (이번 달과 같은 기준 · 재원생만)
+  const isRestNow = r => /휴원/.test(r.status) || (isActive(r) && /휴원/.test(r.group || ""));
   const enrolledAt = day => rows.filter(r => isReg(r) && (r.start || r.reg) && (r.start || r.reg) <= day
-    && !(r.status === "퇴원" && r.end && r.end < day) && !(r.status === "등록취소")).length;
+    && !(r.status === "퇴원" && r.end && r.end < day) && !(r.status === "등록취소") && !isRestNow(r)).length;
   const newIn = ym => rows.filter(r => isReg(r) && r.reg && ymOf(r.reg) === ym).length;
   const leftIn = ym => rows.filter(r => r.status === "퇴원" && r.end && ymOf(r.end) === ym).length;
   const sampleIn = ym => rows.filter(r => r.status === "샘플수업" && r.reg && ymOf(r.reg) === ym).length;
@@ -6634,6 +6636,10 @@ function avg3Of(s, key){
 }
 const avg3Label = s => { const m = s?.avg3?.months; return m ? `${+m[0].slice(5)}~${+m[2].slice(5)}월` : ""; };
 const fmtAvg = v => v == null ? "-" : String(Math.round(v * 10) / 10);
+/* 재원생 추이: 그 달 말일 앞뒤 7일 안에 올린 명단 기록(hist)이 있으면 그 숫자(그때의 재원생), 없으면 명단으로 거꾸로 계산한 값 */
+const histNear = (s, ym) => { for (const h of [s.hist?.[ym], s.hist?.[nextYm(ym)]]) { if (h?.base && h.enrolled != null) { const d = (new Date(h.base) - new Date(monthEnd(ym))) / 864e5; if (d >= -7 && d <= 7) return h; } } return null; };
+const nextYm = ym => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y+1}-01` : `${y}-${pad2(m+1)}`; };
+const enrActual = s => s.enrolled.map((v, i) => i === s.months.length - 1 ? v : (histNear(s, s.months[i])?.enrolled ?? v));
 function kpiPageHTML(){
   const bs = visBranches(), snaps = bs.map(b => state.kpi[b]).filter(Boolean), canUp = branchOptions("kpi").some(b => b !== "all");
   const metaLine = bs.map(b => state.kpi[b] ? `${BRANCHES[b]} ${md(state.kpi[b].base)} 기준` : `${BRANCHES[b]} 명단 없음`).join(", ");
@@ -6664,9 +6670,10 @@ function kpiPageHTML(){
   /* 추이 차트 */
   const ref = snaps[0], labels = ref.months.map(mLabel);
   const enrSeries = [...snaps.filter(s => s.enrolledLY).map(s => ({ name:`${BRANCHES[s.branch]} 작년`, color:BRANCH_COLOR[s.branch], values:s.enrolledLY.map(v => v || null), dash:true })),
-    ...snaps.map(s => ({ name:BRANCHES[s.branch], color:BRANCH_COLOR[s.branch], values:s.enrolled }))];
+    ...snaps.map(s => ({ name:BRANCHES[s.branch], color:BRANCH_COLOR[s.branch], values:enrActual(s) }))];
   const sum = k => ref.months.map((_, i) => snaps.reduce((t, s) => t + (s[k][i] || 0), 0));
-  const restNote = snaps.filter(s => s.cur.rest > 0).map(s => `${BRANCHES[s.branch]} ${s.cur.rest}명`).join(", ");
+  const estM = ref.months.filter((ym, i) => i < ref.months.length - 1 && snaps.some(s => !histNear(s, ym)));
+  const restNote = estM.length ? estM.map(mLabel).join(", ") : "";
   const hasLY = snaps.every(s => s.newcLY);
   const nlSeries = [{ name:"신규", color:"var(--c-new)", values:sum("newc"), ly: hasLY ? sum("newcLY") : null },
                     { name:"퇴원", color:"var(--c-left)", values:sum("left"), ly: hasLY ? sum("leftLY") : null }];
@@ -6695,8 +6702,8 @@ function kpiPageHTML(){
   <section class="card tcard"><h2>교사별 샘플 수업 <span class="sub">샘플 수업 횟수 · 등록률, 스케줄 매니저 샘플관리 기준</span></h2>${smpTeacherHTML(smpBs)}</section>
   <div class="grid2 even">
     <section class="card"><h2>재원생 추이 <span class="sub">최근 12개월, 월말 기준</span></h2>
-      ${lineChart({ labels: restNote ? labels.map((l, i) => i === labels.length - 1 ? l + "*" : l) : labels, series:enrSeries, fmtV:v => v + "명", fixMin:100, fixMax:400, h:330, aria:"재원생 추이" })}${enrSeries.length > 1 ? legend(enrSeries) : ""}
-      ${restNote ? `<p class="fnote">* ${esc(labels.at(-1))}(이번 명단)부터 휴원생 제외: ${esc(restNote)}. 지난 달들은 당시 휴원 여부를 알 수 없어 포함돼 있어요.</p>` : ""}</section>
+      ${lineChart({ labels: labels.map((l, i) => estM.includes(ref.months[i]) ? l + "*" : l), series:enrSeries, fmtV:v => v + "명", fixMin:100, fixMax:400, h:330, aria:"재원생 추이" })}${enrSeries.length > 1 ? legend(enrSeries) : ""}
+      <p class="fnote">재원생만 세요 (휴원생 제외). 그 달 말에 올린 명단이 있으면 그때 숫자를 그대로 쓰고${restNote ? `, <b>*</b> 표시한 달은 지금 명단으로 거꾸로 계산해서 <b>지금 휴원 중인 아이를 그 달에도 뺀 추정치</b>예요 (명단에 휴원 기간이 없어서)` : ""}. 매달 말일에 명단을 올리면 그 달 숫자가 정확하게 남아요.</p></section>
     <section class="card"><h2>요일 · 시간대별 재원생 <span class="sub">${snaps.length > 1 ? "원 합계, " : ""}반 이름 기준</span></h2>${heatHTML}</section>
   </div>
   <section class="card tcard"><div class="card-h"><h2>교사별 지표 <span class="sub">${esc(periodLabel())}</span></h2>
