@@ -5898,26 +5898,35 @@ function lmsPreview(files){
       <div class="pv-wrap"><table class="pv"><thead><tr><th>원</th><th>읽은 줄</th><th>재원</th><th>이번 달 신규</th><th>이번 달 퇴원</th><th>휴원</th><th>미납</th><th>교사</th></tr></thead>
         <tbody id="pvBody">${render(base0, pick0)}</tbody></table></div>
       ${missing.length && opts.length > 1 ? `<p class="hint small">${esc(missing.map(b => BRANCHES[b]).join(", "))} 명단은 없어요. 그 원은 이전 결과가 그대로 남아요.</p>` : ""}
-      <p class="hint small">같은 원의 이전 결과는 이 결과로 바뀌어요. 지난 달 추이는 명단의 등록일·종료일로 다시 계산해요.</p>`,
+      <p class="hint small">같은 원의 이전 결과는 이 결과로 바뀌어요. 지난 달 추이는 명단의 등록일·종료일로 다시 계산해요.</p>
+      <p class="hint small">월간 인센티브는 달마다 <b>그 달 말일에 가장 가까운 기준일</b>의 명단을 남겨요. 지난달 명단을 다시 넣으려면 그때 받은 엑셀을 올리고 기준일을 그날(예: 11/30)로 바꿔 주세요. 지금보다 앞선 기준일이면 현재 숫자는 그대로 두고 지난 달만 채워요.</p>`,
     saveLabel: "적용",
     async onSave(form){
       const base = val(form, "base"); if (!base) return formErr("기준일을 골라 주세요.");
       const { g } = groupsOf(items.map((it, i) => it.hasCenter ? "" : val(form, "pick" + i)));
-      let n = 0;
+      let n = 0; const incNotes = [];
       for (const [b, { list, fileName }] of Object.entries(g)){
         if (!opts.includes(b)) continue;
         const { pub, priv } = splitSnapshot(buildSnapshot(list, b, base));
         const meta = { fileName, uploadedAt: Date.now(), uploadedBy: state.user.email, uploader: writerName() };
+        const mg = incMerge(state.kpi[b]?.inc, incSnapshot(list, base));
+        incNotes.push(`${SHORT[b]}: ${mg.took.map(ym => `${+ym.slice(5)}월`).join("·") || "-"} 반영${mg.kept.length ? ` (${mg.kept.map(ym => `${+ym.slice(5)}월`).join("·")}은 말일에 더 가까운 명단 유지)` : ""}`);
+        // 지금 올라가 있는 명단보다 기준일이 앞선 명단: 현재 숫자는 그대로 두고 지난 달 인센티브·달별 기록만 채움
+        if (state.kpi[b]?.base && base < state.kpi[b].base) {
+          const hist = { ...(state.kpi[b]?.hist || {}) }, c = pub.cur, hk = ymOf(base);
+          if (!hist[hk] || (hist[hk].base || "") <= base) hist[hk] = { enrolled: c.enrolled, rest: c.rest, waiting: c.waiting, unpaid: c.unpaid, base };
+          await DB.update("kpi", b, { hist, inc: mg.inc, uploadedBy: state.user.email }); n++; continue;
+        }
         // 달마다 기록 (그 달 마지막으로 올린 명단 값). 지난 달로 거꾸로 계산할 수 없는 휴원·대기·미납·순수 재원을 3개월 평균에 씀
         const hist = { ...(state.kpi[b]?.hist || {}) }, c = pub.cur;
         hist[ymOf(base)] = { enrolled: c.enrolled, rest: c.rest, waiting: c.waiting, unpaid: c.unpaid, base };
         Object.keys(hist).sort().slice(0, -24).forEach(k => delete hist[k]);
-        await DB.set("kpi", b, { ...pub, hist, inc: incSnapshot(list, base), ...meta });   // inc: 월간 인센티브용 명단 (그 원 직원 모두 봄)
+        await DB.set("kpi", b, { ...pub, hist, inc: mg.inc, ...meta });   // inc: 월간 인센티브용 명단 (그 원 직원 모두 봄)
         await DB.set("kpiPriv", b, { ...priv, ...meta });
         n++;
       }
       if (!n) return formErr("적용할 수 있는 원이 없어요.");
-      toast(`${n}개 원의 대시보드를 새로 계산했어요.`);
+      toast(`${n}개 원 반영 · 월간 인센티브 ${incNotes.join(" / ")}`);
     }
   });
   const re = () => { const f = $("dlgForm"); $("pvBody").innerHTML = render(val(f, "base") || base0, items.map((it, i) => it.hasCenter ? "" : f.elements["pick" + i]?.value)); };
@@ -6889,11 +6898,12 @@ function expGuard(){ return !state.exp?.dirty || confirm("저장하지 않은 �
    최종 인센 수업횟수 = 신규 + 휴원·퇴원 + 이동 나간 + Σ(4 − 이동해온) − 연장 */
 const INC_BASE = 4;
 const incLastDay = ym => `${ym}-${pad2(lastDayOf(ym))}`;
+// 달마다 따로 저장: inc.m[달] = { base, totals, members, rows }. 원생 명단은 올린 날의 상태라, 달이 끝난 뒤에 올리면 그 사이 퇴원·반이동이 섞인다.
+// 그래서 한 달의 명단은 '그 달 말일에 가장 가까운 기준일'로 올린 것을 남기고, 더 먼 날 올린 명단은 그 달을 덮어쓰지 않는다 (incMerge).
 function incSnapshot(rows, base){
-  const cur = ymOf(base), months = [prevYm(prevYm(cur)), prevYm(cur), cur];
-  const first = months[0] + "-01", last = incLastDay(cur), totals = {}, members = {};
+  const cur = ymOf(base), months = [prevYm(prevYm(cur)), prevYm(cur), cur], m = {};
   for (const ym of months){
-    const mE = incLastDay(ym), t = {}, mb = {};
+    const mS = `${ym}-01`, mE = incLastDay(ym), t = {}, mb = {};
     for (const r of rows){
       if (!r.teacher) continue;
       if ((r.status === "재원" && (!r.start || r.start <= mE)) || (r.status === "퇴원" && r.end && r.end > mE && (!r.start || r.start <= mE))) {
@@ -6902,11 +6912,28 @@ function incSnapshot(rows, base){
         (mb[r.teacher] ||= []).push([r.name, r.day || "", r.time || "", r.status, r.end || ""].join("|"));
       }
     }
-    totals[ym] = t; members[ym] = mb;
+    const keep = rows.filter(r => r.teacher && r.day && ((r.start && r.start >= mS && r.start <= mE && ["재원","퇴원","휴원","휴원대기","전출대기"].includes(r.status))
+      || (r.status === "퇴원" && r.end && r.end >= mS && r.end <= mE) || r.status === "휴원" || r.status === "휴원대기"));
+    m[ym] = { base, totals: t, members: mb, rows: keep.map(r => ({ n:r.name, a:r.age ?? "", t:r.teacher, d:r.day, tm:r.time || "", st:r.status, s:r.start || "", e:r.end || "" })) };
   }
-  const keep = rows.filter(r => r.teacher && r.day && ((r.start && r.start >= first && r.start <= last && ["재원","퇴원","휴원","휴원대기","전출대기"].includes(r.status))
-    || (r.status === "퇴원" && r.end && r.end >= first && r.end <= last) || r.status === "휴원" || r.status === "휴원대기"));
-  return { base, months, totals, members, rows: keep.map(r => ({ n:r.name, a:r.age ?? "", t:r.teacher, d:r.day, tm:r.time || "", st:r.status, s:r.start || "", e:r.end || "" })) };
+  return { v:2, base, m };
+}
+// 기준일이 그 달 말일에서 며칠 떨어졌나 (말일 뒤에 올린 것은 반나절 불리하게: 같은 거리면 말일 전 것을 남김)
+const incDist = (base, ym) => { const d = (new Date(base) - new Date(incLastDay(ym))) / 864e5; return d >= 0 ? d + 0.5 : -d; };
+// 예전 형식(inc.totals/members/rows 하나) → 달별 형식
+function incMonths(inc){
+  if (!inc) return {};
+  if (inc.m) return inc.m;
+  return Object.fromEntries((inc.months || []).map(ym => [ym, { base: inc.base, totals: inc.totals?.[ym] || {}, members: inc.members?.[ym], rows: inc.rows || [] }]));
+}
+function incMerge(oldInc, neu){
+  const m = { ...incMonths(oldInc) }, kept = [], took = [];
+  for (const [ym, x] of Object.entries(neu.m)) {
+    const o = m[ym];
+    if (o && o.base && !o.manual && incDist(o.base, ym) < incDist(x.base, ym)) kept.push(ym); else { m[ym] = x; took.push(ym); }
+  }
+  Object.keys(m).sort().slice(0, -13).forEach(k => delete m[k]);   // 13개월까지 보관
+  return { inc: { v:2, base: [oldInc?.base || "", neu.base].sort().at(-1), m }, kept, took };
 }
 const incClosed = (b, d) => holidayOn(d) || state.events.some(e => (e.kind === "hol" || e.kind === "off") && (e.branch === "all" || e.branch === b) && occurs(e, d));
 const wdOf = d => WD[new Date(d + "T00:00:00").getDay()];
@@ -6948,11 +6975,11 @@ async function incLoad(b, ym){
   if (state.tab === "kpi" || state.tab === "home") renderView({ keepFocus:true });
 }
 function incReport(b, ym){
-  const inc = state.kpi?.[b]?.inc || state.kpiPriv?.[b]?.inc, sch = incCache[`${b}|${ym}`];
-  if (!inc || !(inc.months || []).includes(ym)) return { missing:true };
+  const inc0 = state.kpi?.[b]?.inc || state.kpiPriv?.[b]?.inc, sch = incCache[`${b}|${ym}`], inc = incMonths(inc0)[ym];
+  if (!inc) return { missing:true };
   const mS = `${ym}-01`, mE = incLastDay(ym), mdS = d => d ? `${+d.slice(5, 7)}/${+d.slice(8)}` : "";
-  const T = new Map(), tOf = n => { if (!T.has(n)) T.set(n, { teacher:n, total: inc.totals?.[ym]?.[n] || 0, members: inc.members?.[ym]?.[n] || null, newL:[], lvL:[], outL:[], inL:[], extL:[], samples:0, leave:0, left:0 }); return T.get(n); };
-  Object.keys(inc.totals?.[ym] || {}).forEach(tOf);
+  const T = new Map(), tOf = n => { if (!T.has(n)) T.set(n, { teacher:n, total: inc.totals?.[n] || 0, members: inc.members?.[n] || null, newL:[], lvL:[], outL:[], inL:[], extL:[], samples:0, leave:0, left:0 }); return T.get(n); };
+  Object.keys(inc.totals || {}).forEach(tOf);
   const ov = sch?.status === "ok" ? sch.overrides : {}, ad = sch?.status === "ok" ? sch.additions : {}, cls = sch?.status === "ok" ? sch.classes : {};
   // 휴원일 표시: 이름 → 그달 첫 표시 날짜
   const leaveAt = {};
@@ -7010,7 +7037,7 @@ function incReport(b, ym){
     const p = { nw: sum(t.newL), lv: sum(t.lvL), out: sum(t.outL), inn: t.inL.reduce((a, x) => a + (INC_BASE - x.n), 0), ext: sum(t.extL) };
     return { ...t, p, final: p.nw + p.lv + p.out + p.inn - p.ext, checks: t.lvL.filter(x => x.check).length };
   }).sort((x, y) => y.total - x.total || x.teacher.localeCompare(y.teacher, "ko"));
-  return { teachers, unknown, base: inc.base, sch };
+  return { teachers, unknown, base: inc.base, sch };   // base = 이 달 계산에 쓴 명단 기준일
 }
 function incTSV(t, ym){
   const [y, m] = ym.split("-").map(Number);
