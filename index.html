@@ -174,6 +174,7 @@
   .lstat .ok{color:#1F7A4D}.lstat .error{color:#B3261E}
   .chip.lv{border-color:#0E8A7B;background:#EAF7F4}.chip.lv.submitted{border-style:dashed}
   .ev .k.lv,.cal-legend i.lv{background:#0E8A7B;color:#fff}
+  .chip.lv.rsv{border-color:#5B6B2E;background:#F1F3E6}.ev .k.lv.rsv,.cal-legend i.lv.rsv{background:#5B6B2E}
 
   .htop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px;align-items:stretch}
   .htop > .card{margin:0}
@@ -2312,7 +2313,7 @@ const LINK_LOAD = {
     const F = fb.F, uid = x.auth.currentUser.uid;
     const role = await F.getDoc(F.doc(x.db, "roles", uid));
     if (!role.exists()) { link[key] = { status:"error", msg:"JP People에 한 번 로그인해서 내 계정을 만들어 주세요" }; return; }
-    const R = role.data(), from = addDays(todayISO(), -31);
+    const R = role.data(), from = addDays(todayISO(), -400);   // 캘린더에서 지난 달도 볼 수 있게 1년 남짓
     const orgBranch = {};
     try { const os = await F.getDocs(F.collection(x.db, "orgs")); os.forEach(d => { orgBranch[d.id] = branchOfCenter(d.data().name || ""); }); } catch {}
     const conv = (d) => { const v = d.data(); return { id:d.id, name:v.employeeName || "", type:v.type, start:v.startDate, end:v.endDate, days:v.days, status:v.status,
@@ -2375,12 +2376,17 @@ function linkBox(keys, what){
   return `<div class="hsoon"><p>${loading ? "연결하는 중이에요…" : err ? `<b>${esc(err.msg)}</b>` : `${ks.map(k => LINK_NAME[k]).join(" · ")}과(와) 연결하면 ${what}이(가) 여기 나와요.`}</p>
     ${loading ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-act="link-all">앱 연결하기</button>`}</div>`;
 }
-const LV_TYPE = { annual:"연차", half_am:"오전 반차", half_pm:"오후 반차", sick:"병가", family:"경조사", official:"공가", childcare:"육아", other:"기타 휴가" };
+const LV_TYPE = { annual:"연차", half_am:"오전 반차", half_pm:"오후 반차", sick:"병가", family:"경조사", official:"예비군", childcare:"육아", other:"기타 휴가" };
+const isReserve = l => l.type === "official";   // JP People에서 '예비군'의 저장 키는 예전 이름(official) 그대로
 const LV_ST = { submitted:["승인 대기","#A86B00"], approved:["승인","#1F7A4D"], rejected:["반려","#B3261E"], cancelled:["취소","#9A9A9A"] };
-// 관리자 캘린더: 그날 휴가자 (승인 + 승인 대기)
+// 캘린더: 그날 휴가·예비군 (승인 + 승인 대기). 원장·대표는 맡은 원 직원 전부, 선생님은 본인 것만 (JP People 권한 그대로)
 function leavesOn(day){
-  if (!anyMgr() || link.people?.status !== "ok") return [];
-  return (link.people.data.team || []).filter(l => l.start <= day && l.end >= day && (state.isAdmin || l.branches.some(isMgr)) && (state.branch === "all" || l.branches.includes(state.branch)));
+  if (link.people?.status !== "ok") return [];
+  const D = link.people.data, seen = new Set(), out = [];
+  const team = anyMgr() ? (D.team || []).filter(l => (state.isAdmin || l.branches.some(isMgr)) && (state.branch === "all" || !l.branches.length || l.branches.includes(state.branch))) : [];
+  const mine = (D.mine || []).filter(l => ["approved", "submitted"].includes(l.status)).map(l => ({ ...l, name: l.name || state.member?.name || "나" }));
+  for (const l of [...team, ...mine]) if (l.start <= day && l.end >= day && !seen.has(l.id)) { seen.add(l.id); out.push(l); }
+  return out.sort((a, b) => isReserve(a) - isReserve(b) || a.name.localeCompare(b.name, "ko"));
 }
 const MAT_ST = { 요청:["요청","#767676"], 장바구니:["결제 대기","#A86B00"], 주문완료:["주문 완료","#2563A6"], 검수완료:["도착","#1F7A4D"], 반려:["반려","#B3261E"] };
 
@@ -2414,7 +2420,8 @@ function demoLink(key){
       { id:"l2", name:me, type:"half_pm", start:addDays(d0, -12), end:addDays(d0, -12), days:0.5, status:"approved", branches:["pyeongchon"] }],
     team: [{ id:"t1", name:"이시형", type:"annual", start:d0, end:d0, days:1, status:"approved", branches:["pyeongchon"] },
       { id:"t2", name:"한지민", type:"half_am", start:addDays(d0, 2), end:addDays(d0, 2), days:0.5, status:"submitted", branches:["banpo"] },
-      { id:"t3", name:"박지은", type:"annual", start:addDays(d0, 1), end:addDays(d0, 2), days:2, status:"approved", branches:["daechi"] }], level:"principal" };
+      { id:"t3", name:"박지은", type:"annual", start:addDays(d0, 1), end:addDays(d0, 2), days:2, status:"approved", branches:["daechi"] },
+      { id:"t4", name:"허재홍", type:"official", start:addDays(d0, 3), end:addDays(d0, 4), days:2, status:"approved", branches:["pyeongchon"] }], level:"principal" };
   return null;
 }
 
@@ -2981,10 +2988,10 @@ function calHTML(mode){
     cells.push(`<button type="button" class="${cls}" data-act="cal-day" data-day="${key}" data-fk="day-${key}"
         aria-label="${d.getMonth()+1}월 ${d.getDate()}일${hol ? `, ${hol}` : ""}${n ? `, 일정 ${n}개` : ""}" aria-pressed="${key === sel}">
       <span class="num">${numTxt}</span>${hol ? `<span class="hn">${esc(hol)}</span>` : ""}
-      ${evs.slice(0, maxChips).map(e => e.plan ? `<span class="chip task rt plan" title="예정된 루틴 — 그날이 되면 업무가 생겨요">↻ ${esc(e.title)}</span>` : e.grp ? `<span class="chip task ${e.grp.st}">${e.grp.st === "done" ? "✓ " : e.grp.st === "late" ? "! " : ""}${esc(e.title)}</span>` : e.rt && team ? `<span class="chip task rt ${e.late ? "late" : ""}">${esc(e.title)}</span>` : e.task ? `<span class="chip task ${e.task.status}">${e.task.status === "done" ? "✓ " : ""}${esc(e.title)}</span>` : e.rt ? `<span class="chip task rt">${esc(e.title)}</span>` : e.lv ? `<span class="chip lv ${e.lv.status}">🌴 ${esc(e.title)}</span>` : e.bd ? `<span class="chip bd">${esc(e.title)}</span>` : `<span class="chip" style="border-color:${CAL_KIND[e.kind]?.color}">${esc(e.title)}</span>`).join("")}
+      ${evs.slice(0, maxChips).map(e => e.plan ? `<span class="chip task rt plan" title="예정된 루틴 — 그날이 되면 업무가 생겨요">↻ ${esc(e.title)}</span>` : e.grp ? `<span class="chip task ${e.grp.st}">${e.grp.st === "done" ? "✓ " : e.grp.st === "late" ? "! " : ""}${esc(e.title)}</span>` : e.rt && team ? `<span class="chip task rt ${e.late ? "late" : ""}">${esc(e.title)}</span>` : e.task ? `<span class="chip task ${e.task.status}">${e.task.status === "done" ? "✓ " : ""}${esc(e.title)}</span>` : e.rt ? `<span class="chip task rt">${esc(e.title)}</span>` : e.lv ? `<span class="chip lv ${e.lv.status}${isReserve(e.lv) ? " rsv" : ""}">${isReserve(e.lv) ? "🎖" : "🌴"} ${esc(e.title)}</span>` : e.bd ? `<span class="chip bd">${esc(e.title)}</span>` : `<span class="chip" style="border-color:${CAL_KIND[e.kind]?.color}">${esc(e.title)}</span>`).join("")}
       ${mine.slice(0, Math.max(0, maxChips - evs.length)).map(e => `<span class="chip mine">${e.allDay ? "" : `<b>${e.time}</b> `}${esc(e.title)}</span>`).join("")}
       ${n > maxChips ? `<span class="more-n">+${n - maxChips}</span>` : ""}
-      ${n ? `<span class="dots">${evs.slice(0,3).map(e => e.task || e.rt || e.grp || e.plan ? `<i class="task"></i>` : `<i style="background:${e.bd ? "#1F7A4D" : e.lv ? "#0E8A7B" : CAL_KIND[e.kind]?.color}"></i>`).join("")}${mine.slice(0, Math.max(0, 3 - evs.length)).map(() => `<i class="mine"></i>`).join("")}</span>` : ""}
+      ${n ? `<span class="dots">${evs.slice(0,3).map(e => e.task || e.rt || e.grp || e.plan ? `<i class="task"></i>` : `<i style="background:${e.bd ? "#1F7A4D" : e.lv ? (isReserve(e.lv) ? "#5B6B2E" : "#0E8A7B") : CAL_KIND[e.kind]?.color}"></i>`).join("")}${mine.slice(0, Math.max(0, 3 - evs.length)).map(() => `<i class="mine"></i>`).join("")}</span>` : ""}
     </button>`);
   }
   const selTk = team ? { one:[], rt:[] } : myTasksOn(sel), selTasks = [...selTk.one, ...selTk.rt], selGrp = team ? taskGroups(teamTasksOn(sel)) : [], selPlan = routinePlanOn(sel, team);
@@ -3007,7 +3014,7 @@ function calHTML(mode){
         ${wk ? `<button type="button" data-act="go" data-tab="notice">전체 캘린더</button>` : ""}
       </div>
     </div>
-    <div class="cal-legend">${Object.values(CAL_KIND).map(k => `<span><i style="background:${k.color}"></i>${k.label}</span>`).join("")}<span><i class="bd"></i>생일</span>${anyMgr() && link.people?.status === "ok" ? `<span><i class="lv"></i>휴가 (JP People)</span>` : ""}<span><i class="task"></i>${calMode() === "all" ? "업무 (내 업무 + 원 업무)" : team ? "원 업무 (관리자만 보여요)" : "내 업무 (나만 보여요)"}</span>${gcal.status === "on" ? `<span><i class="mine"></i>내 구글 일정 (나만 보여요)</span>` : ""}</div>
+    <div class="cal-legend">${Object.values(CAL_KIND).map(k => `<span><i style="background:${k.color}"></i>${k.label}</span>`).join("")}<span><i class="bd"></i>생일</span>${link.people?.status === "ok" ? `<span><i class="lv"></i>휴가</span><span><i class="lv rsv"></i>예비군 <small>(JP People${anyMgr() ? "" : " · 내 것만"})</small></span>` : ""}<span><i class="task"></i>${calMode() === "all" ? "업무 (내 업무 + 원 업무)" : team ? "원 업무 (관리자만 보여요)" : "내 업무 (나만 보여요)"}</span>${gcal.status === "on" ? `<span><i class="mine"></i>내 구글 일정 (나만 보여요)</span>` : ""}</div>
     ${gcal.err ? `<p class="gc-err">${esc(gcal.err)}</p>` : ""}
     ${team && !wk ? teamMonthSum() : ""}
     <div class="cal ${wk ? "wk" : "month"}">
@@ -3030,7 +3037,7 @@ function calHTML(mode){
           <span class="w">${esc(SHORT[t.branch] || "")}</span>
           ${t.routineId ? "" : `<a class="icon-btn" href="${esc(taskGcalUrl(t))}" target="_blank" rel="noopener" title="내 구글 캘린더에 이 업무 넣기">구글 캘린더</a>`}
           <button type="button" class="icon-btn" data-act="wh-open" data-id="${esc(t.id)}">열기</button></div>`).join("")}
-      ${leavesOn(sel).map(l => `<div class="ev"><span class="k lv">휴가</span><span class="t">${esc(l.name)} · ${esc(LV_TYPE[l.type] || "휴가")}<small>${md(l.start)}${l.end !== l.start ? " ~ " + md(l.end) : ""} · ${l.days}일 · ${esc((LV_ST[l.status] || [l.status])[0])} (JP People)</small></span><span class="w">${esc(l.branches.map(b => SHORT[b]).join("·"))}</span></div>`).join("")}
+      ${leavesOn(sel).map(l => `<div class="ev"><span class="k lv${isReserve(l) ? " rsv" : ""}">${isReserve(l) ? "예비군" : "휴가"}</span><span class="t">${esc(l.name)} · ${esc(LV_TYPE[l.type] || "휴가")}<small>${md(l.start)}${l.end !== l.start ? " ~ " + md(l.end) : ""} · ${l.days}일 · ${esc((LV_ST[l.status] || [l.status])[0])} (JP People)</small></span><span class="w">${esc(l.branches.map(b => SHORT[b]).join("·"))}</span></div>`).join("")}
       ${selBd.map(b => `<div class="ev"><span class="k bd">생일</span><span class="t">${esc(b.name)} 선생님 생일</span>
           <span class="w">${esc(state.birthdays.filter(x => x.empId === b.empId).map(x => SHORT[x.branch]).join(" · "))}</span></div>`).join("")}
       ${selEvs.length ? selEvs.map(e => `<div class="ev">
