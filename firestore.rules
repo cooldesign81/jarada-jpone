@@ -134,6 +134,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     // 운영지표 금액(미납액): 원 계정은 올리기만 하고, 읽기는 대표만
+    // 대표 자료실 (잡동사니 보관함) — 대표만
+    match /portalVault/{id} {
+      allow read, create, update, delete: if isAdmin();
+    }
     match /portalKpiPrivate/{branch} {
       allow read: if isAdmin();
       allow create, update: if isMember() && canWrite(branch) && branch != 'all'

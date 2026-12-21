@@ -22,6 +22,11 @@ service firebase.storage {
     function memData()  { return firestore.get(/databases/(default)/documents/portalMembers/$(myEmail())).data; }
     function isMgrS()   { return isStaff() && memData().get('manager', false) == true; }
     function isCurS()   { return isStaff() && memData().get('curator', memData().get('manager', false)) == true; }
+    // 대표 자료실 파일 — 대표만, 한 개 500MB까지
+    match /portal-vault/{id}/{name} {
+      allow read, delete: if isAdminS();
+      allow create: if isAdminS() && request.resource.size < 500 * 1024 * 1024;
+    }
     match /portal-files/{fileId}/{name} {
       function fdoc()  { return /databases/(default)/documents/portalFiles/$(fileId); }
       function fd()    { return firestore.get(fdoc()).data; }
