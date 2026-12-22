@@ -138,6 +138,9 @@ service cloud.firestore {
     match /portalVault/{id} {
       allow read, create, update, delete: if isAdmin();
     }
+    match /portalVaultFolders/{id} {
+      allow read, create, update, delete: if isAdmin();
+    }
     match /portalKpiPrivate/{branch} {
       allow read: if isAdmin();
       allow create, update: if isMember() && canWrite(branch) && branch != 'all'

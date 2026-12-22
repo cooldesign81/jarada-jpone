@@ -887,9 +887,8 @@
   .smp-t .st-r{display:inline-block;min-width:38px;margin-left:6px;font-size:11px;font-weight:700;color:var(--text-sub);font-variant-numeric:tabular-nums}
   .smp-t .st-r.hi{color:#1F7A4D}.smp-t .st-r.lo{color:var(--s-critical)}.smp-t tfoot td{font-weight:800;border-top:2px solid var(--line)}
   .inc-mem summary{cursor:pointer;list-style:none}.inc-mem summary h3{display:inline-block}.inc-mem summary::-webkit-details-marker{display:none}.inc-mem summary h3::before{content:"▸ ";color:var(--text-sub)}.inc-mem[open] summary h3::before{content:"▾ "}
-  .vault .sec-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.vault-act{display:flex;gap:6px}
-  .vault-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.vault-bar .inp{flex:1;min-width:200px}
-  .vault-drop{border:2px dashed var(--line);border-radius:8px;padding:12px;text-align:center;color:var(--text-sub);font-size:13px;margin-bottom:12px}.vault-drop.over{border-color:var(--brand-orange);background:#FFF6E6}
+  .vault-act{display:flex;gap:6px}.vault-drop.over{border-color:var(--brand-orange);background:#FFF6E6}
+  .vault-list li.dragging{opacity:.45}.vault-list li.drop-before{box-shadow:inset 0 3px 0 var(--ink)}.vault-list .vdrag{cursor:grab;align-self:center}
   .vault-list{list-style:none;margin:0;padding:0}.vault-list li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
   .vault-list .vi{font-size:20px;line-height:1.2}.vault-list .vt{flex:1;min-width:0}.vault-list .vt a{color:var(--ink);text-decoration:none}.vault-list .vt a:hover b{text-decoration:underline}
   .vault-list .vt .tagk{margin-left:6px}.vault-list .vn{margin:4px 0;white-space:pre-wrap;font-size:13px;color:var(--text)}.vault-list small{display:block;color:var(--text-sub);font-size:12px;word-break:break-all}
@@ -1201,8 +1200,8 @@ const BRANCH_KEYS = ["pyeongchon","banpo","daechi"];
 const SHORT = { pyeongchon:"평촌", banpo:"반포", daechi:"대치" };
 
 /* Firestore 컬렉션 이름 */
-const COLL = { vault:"portalVault", notices:"portalNotices", events:"portalEvents", todos:"portalTodos", files:"portalFiles", bookmarks:"portalBookmarks", bmGroups:"portalBmGroups", kpi:"portalKpi", kpiPriv:"portalKpiPrivate", folders:"portalFolders", members:"portalMembers", birthdays:"portalBirthdays", teachers:"portalTeachers", manuals:"portalManuals", counsel:"portalCounsel", revenue:"portalRevenue", manCats:"portalManCats", tasks:"portalTasks", routines:"portalRoutines", missions:"portalMissions", evals:"portalEvals", nasJobs:"portalNasJobs", nasStatus:"portalNasStatus", plans:"portalPlans", favs:"portalFavs", acks:"portalAcks", requests:"portalRequests", home:"portalHome", jarvis:"portalJarvis", jarvisAllow:"portalJarvisAllow", expense:"portalExpense" };
-const COLL_LABEL = { vault:"대표 자료실", notices:"공지", events:"일정", todos:"할 일", files:"자료", bookmarks:"북마크", bmGroups:"북마크 구분", kpi:"대시보드", kpiPriv:"대시보드(금액)", folders:"자료실 폴더", members:"직원 계정", birthdays:"생일", teachers:"선생님 입사월", manuals:"업무매뉴얼", counsel:"상담 현황", revenue:"과거 매출", manCats:"매뉴얼 분류", tasks:"워크허브 업무", routines:"루틴", missions:"미션", evals:"미션 평가", nasJobs:"NAS 작업", nasStatus:"NAS 커넥터 상태", plans:"월간 계획", favs:"즐겨찾기", acks:"필독 확인", requests:"수정 요청", home:"홈 배치", jarvis:"관찰일지 기록", jarvisAllow:"자비스 허용 목록", expense:"지출 보고" };
+const COLL = { vault:"portalVault", vaultFolders:"portalVaultFolders", notices:"portalNotices", events:"portalEvents", todos:"portalTodos", files:"portalFiles", bookmarks:"portalBookmarks", bmGroups:"portalBmGroups", kpi:"portalKpi", kpiPriv:"portalKpiPrivate", folders:"portalFolders", members:"portalMembers", birthdays:"portalBirthdays", teachers:"portalTeachers", manuals:"portalManuals", counsel:"portalCounsel", revenue:"portalRevenue", manCats:"portalManCats", tasks:"portalTasks", routines:"portalRoutines", missions:"portalMissions", evals:"portalEvals", nasJobs:"portalNasJobs", nasStatus:"portalNasStatus", plans:"portalPlans", favs:"portalFavs", acks:"portalAcks", requests:"portalRequests", home:"portalHome", jarvis:"portalJarvis", jarvisAllow:"portalJarvisAllow", expense:"portalExpense" };
+const COLL_LABEL = { vault:"대표 자료실", vaultFolders:"대표 자료실 폴더", notices:"공지", events:"일정", todos:"할 일", files:"자료", bookmarks:"북마크", bmGroups:"북마크 구분", kpi:"대시보드", kpiPriv:"대시보드(금액)", folders:"자료실 폴더", members:"직원 계정", birthdays:"생일", teachers:"선생님 입사월", manuals:"업무매뉴얼", counsel:"상담 현황", revenue:"과거 매출", manCats:"매뉴얼 분류", tasks:"워크허브 업무", routines:"루틴", missions:"미션", evals:"미션 평가", nasJobs:"NAS 작업", nasStatus:"NAS 커넥터 상태", plans:"월간 계획", favs:"즐겨찾기", acks:"필독 확인", requests:"수정 요청", home:"홈 배치", jarvis:"관찰일지 기록", jarvisAllow:"자비스 허용 목록", expense:"지출 보고" };
 /* 북마크 구분선 색 */
 const LINE_COLORS = [["#222222","검정"],["#DE8619","주황"],["#C98100","황토"],["#D1495B","빨강"],["#8B5CF6","보라"],["#2563A6","파랑"],["#1F7A4D","초록"],["#767676","회색"]];
 
@@ -1767,7 +1766,7 @@ async function enter(user){
 
   state.kpiPriv = {};
   state.loaded = {};
-  ["notices","events","plans","tasks","routines","missions","members","bookmarks","bmGroups","kpi","folders","birthdays","teachers","manCats","counsel", ...(state.isAdmin ? ["kpiPriv","revenue","nasStatus","vault"] : [])].forEach(name => {
+  ["notices","events","plans","tasks","routines","missions","members","bookmarks","bmGroups","kpi","folders","birthdays","teachers","manCats","counsel", ...(state.isAdmin ? ["kpiPriv","revenue","nasStatus","vault","vaultFolders"] : [])].forEach(name => {
     unsubs.push(DB.watch(name, list => {
       state[name] = name === "kpi" || name === "kpiPriv" || name === "counsel" || name === "revenue" || name === "nasStatus" ? Object.fromEntries(list.map(x => [x.id, x])) : list;
       onData(name);
@@ -1823,7 +1822,7 @@ function onData(name){
   if (name === "events") syncClosedSoon();   // 공휴일·휴원 → 스케줄 매니저 달력
   if (name === "tasks" || name === "routines") { state.loaded[name] = true; clearTimeout(onData.gt); onData.gt = setTimeout(genRoutineTasks, 800); }
   if (name === "birthdays" || name === "teachers") { state.loaded[name] = true; if (bdPending && state.loaded.birthdays && state.loaded.teachers) { const x = bdPending; bdPending = null; syncPeople(x); } }
-  const uses = { notice:["notices","events","plans","birthdays","kpi","kpiPriv","tasks","routines","members"], todo:["tasks","routines","members"], mission:["tasks","missions","evals","members","nasStatus"], files:["files","folders","manuals","favs","requests"], manual:["manuals","manCats","files","acks","favs","requests"], home:["notices","events","tasks","kpi","birthdays","manuals","acks","files","requests","missions","routines","members","evals","home","jarvis","expense"], bm:["bookmarks","bmGroups"], kpi:["kpi","kpiPriv","teachers","counsel","revenue"], expense:["expense"], vault:["vault"] }[state.tab] || [];
+  const uses = { notice:["notices","events","plans","birthdays","kpi","kpiPriv","tasks","routines","members"], todo:["tasks","routines","members"], mission:["tasks","missions","evals","members","nasStatus"], files:["files","folders","manuals","favs","requests"], manual:["manuals","manCats","files","acks","favs","requests"], home:["notices","events","tasks","kpi","birthdays","manuals","acks","files","requests","missions","routines","members","evals","home","jarvis","expense"], bm:["bookmarks","bmGroups"], kpi:["kpi","kpiPriv","teachers","counsel","revenue"], expense:["expense"], vault:["vault","vaultFolders"] }[state.tab] || [];
   if (uses.includes(name)) renderView({ keepFocus: true });
 }
 
@@ -2139,6 +2138,7 @@ function renderView({ keepFocus = false } = {}){
     : soonHTML(state.tab);
   if (focusKey) v.querySelector(`[data-fk="${CSS.escape(focusKey)}"]`)?.focus();
   if (state.tab === "files") folderDragInit();
+  if (state.tab === "vault") vaultDragInit();
 }
 
 const SOON = {
@@ -4884,7 +4884,9 @@ $("view").addEventListener("click", e => {
     case "vault-pick": $("vaultPick")?.click(); break;
     case "vault-link": vaultForm(null, "link"); break;
     case "vault-note": vaultForm(null, "note"); break;
-    case "vault-folder": state.vaultF = el.dataset.f; renderView(); break;
+    case "vault-folder": state.vaultF = el.dataset.f; state.vaultQ = ""; renderView(); break;
+    case "vfold-new": vaultFolderForm(null); break;
+    case "vfold-edit": { const f = (state.vaultFolders || []).find(x => x.id === el.dataset.id); if (f) vaultFolderForm(f); break; }
     case "vault-edit": { const v = (state.vault || []).find(x => x.id === el.dataset.id); if (v) vaultForm(v); break; }
     case "cal-team": store.set(calTeamKey(), el.dataset.v); renderView({ keepFocus:true }); break;
     case "cal-day": { state.calDayOpen = true; const d = parse(el.dataset.day); state.cal = { y:d.getFullYear(), m:d.getMonth(), sel:el.dataset.day }; renderView(); $("view").querySelector(`[data-fk="day-${el.dataset.day}"]`)?.focus(); break; }
@@ -5032,10 +5034,10 @@ const dropOn = on => { document.body.classList.toggle("kb-dragging", on); $("dro
 $("view").addEventListener("dragenter", e => { if (state.tab !== "files" || !hasFiles(e) || $("dlg").open) return; dragN++; dropOn(true); });
 $("view").addEventListener("dragleave", () => { if (dragN && --dragN === 0) dropOn(false); });
 $("view").addEventListener("dragover", e => { if (state.tab !== "files" || !hasFiles(e) || $("dlg").open) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
-$("view").addEventListener("change", e => { if (e.target.id === "vaultPick") { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) vaultUpload(fs, state.vaultF || ""); } });
+$("view").addEventListener("change", e => { if (e.target.id === "vaultPick") { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) vaultUpload(fs); } });
 $("view").addEventListener("input", e => { if (e.target.id !== "vaultQ") return; state.vaultQ = e.target.value; const pos = e.target.selectionStart; renderView(); const q = $("vaultQ"); if (q) { q.focus(); q.setSelectionRange(pos, pos); } });
 $("view").addEventListener("dragover", e => { if (state.tab === "vault" && hasFiles(e)) { e.preventDefault(); $("vaultDrop")?.classList.add("over"); } });
-$("view").addEventListener("drop", e => { if (state.tab !== "vault" || !hasFiles(e)) return; e.preventDefault(); $("vaultDrop")?.classList.remove("over"); vaultUpload([...e.dataTransfer.files], state.vaultF || ""); });
+$("view").addEventListener("drop", e => { if (state.tab !== "vault" || !hasFiles(e)) return; e.preventDefault(); $("vaultDrop")?.classList.remove("over"); vaultUpload([...e.dataTransfer.files]); });
 $("view").addEventListener("drop", e => {
   if (state.tab !== "files" || !hasFiles(e) || $("dlg").open) return; e.preventDefault(); dragN = 0; dropOn(false);
   if (e.dataTransfer.files.length) fileForm(null, [...e.dataTransfer.files]);
@@ -5045,38 +5047,83 @@ window.addEventListener("drop", e => { if (hasFiles(e) && !e.target.closest?.("i
 $("filePick").addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) fileForm(null, fs); });
 
 /* ── 대표 자료실 (대표 전용 · 잡동사니 보관함) ──
-   portalVault/{id}: { kind:"file"|"link"|"note", title, folder, note, url, file:{ path, url, size, name, type }, pin }
+   portalVault/{id}: { kind:"file"|"link"|"note", title, folderId, note, url, file:{ path, url, size, name, type }, pin, order }
+   portalVaultFolders/{id}: { name, parent, order } — 공용 자료실처럼 큰 폴더 아래 작은 폴더(2단), ⠿ 로 끌어 순서 바꾸기
    파일: Storage portal-vault/{id}/{시각}_{이름} — 보안 규칙상 대표 계정만 읽고 쓰고 지움 */
 const VAULT_MAX = 500 * 1024 * 1024;
 const vSize = n => !n ? "" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))}KB` : n < 1024 ** 3 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${(n / 1024 ** 3).toFixed(2)}GB`;
 const vIcon = v => v.kind === "link" ? "🔗" : v.kind === "note" ? "📝" : /^image\//.test(v.file?.type || "") ? "🖼" : /pdf/.test(v.file?.type || "") ? "📕" : /sheet|excel|csv/.test(v.file?.type || v.file?.name || "") ? "📊" : "📄";
-const vFolders = () => [...new Set((state.vault || []).map(v => v.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+const vfSort = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.at || 0) - (b.at || 0);
+const vfList = () => { const all = (state.vaultFolders || []).slice(), ids = new Set(all.map(x => x.id));
+  return all.filter(x => !x.parent || !ids.has(x.parent)).sort(vfSort).flatMap(t => [{ ...t, depth:0 }, ...all.filter(x => x.parent === t.id).sort(vfSort).map(x => ({ ...x, depth:1 }))]); };
+const vfKids = id => (state.vaultFolders || []).filter(x => x.parent === id).map(x => x.id);
+const vfName = id => { const f = (state.vaultFolders || []).find(x => x.id === id); if (!f) return ""; const p = f.parent && state.vaultFolders.find(x => x.id === f.parent); return p ? `${p.name} › ${f.name}` : f.name; };
+const vIn = (v, id) => v.folderId === id || vfKids(id).includes(v.folderId);
+const vKnown = v => v.folderId && (state.vaultFolders || []).some(f => f.id === v.folderId);
+// 자료 순서: 고정 먼저, 그다음 끌어서 정한 순서(order), 정하지 않은 것은 최근 것 먼저
+const vItemSort = (a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || ((a.order ?? -(a.at || 0) / 1e13) - (b.order ?? -(b.at || 0) / 1e13));
+// 처음 만든 날 '폴더 이름(글자)'로 넣은 것 → 폴더로 옮김 (한 번만)
+async function vaultMigrate(){
+  if (vaultMigrate.busy || !state.loaded?.vault || !state.loaded?.vaultFolders) return;
+  const old = (state.vault || []).filter(v => v.folder && !v.folderId); if (!old.length) return;
+  vaultMigrate.busy = true;
+  try {
+    const byName = new Map((state.vaultFolders || []).filter(f => !f.parent).map(f => [f.name, f.id]));
+    let ord = Math.max(0, ...(state.vaultFolders || []).map(f => f.order || 0));
+    for (const v of old) {
+      if (!byName.has(v.folder)) { const r = await DB.add("vaultFolders", { name: v.folder, parent:"", order: ++ord }); byName.set(v.folder, r?.id || r); }
+      await DB.update("vault", v.id, { folderId: byName.get(v.folder), folder: "" });
+    }
+  } catch (e) { console.warn("자료실 폴더 옮기기", e); }
+  vaultMigrate.busy = false;
+}
 function vaultPageHTML(){
   if (!state.isAdmin) return `<section class="card"><p class="empty">대표 전용 화면이에요.</p></section>`;
-  const all = state.vault || [], q = (state.vaultQ || "").trim().toLowerCase(), fd = state.vaultF || "";
-  const L = all.filter(v => (!fd || v.folder === fd) && (!q || [v.title, v.note, v.folder, v.url, v.file?.name].join(" ").toLowerCase().includes(q)))
-    .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.at || 0) - (a.at || 0));
+  setTimeout(vaultMigrate, 0);
+  const all = state.vault || [], fl = vfList(), q = (state.vaultQ || "").trim().toLowerCase();
+  let fd = state.vaultF || "all"; if (!["all", "_none"].includes(fd) && !fl.some(f => f.id === fd)) fd = state.vaultF = "all";
+  const loose = all.filter(v => !vKnown(v) && !v.folder);
+  const base = fd === "all" ? all : fd === "_none" ? loose : all.filter(v => vIn(v, fd));
+  const L = (q ? all : base).filter(v => !q || [v.title, v.note, vfName(v.folderId), v.url, v.file?.name].join(" ").toLowerCase().includes(q)).sort(vItemSort);
+  const canSort = !q && fd !== "all" && L.length > 1;
   const total = all.reduce((s, v) => s + (v.file?.size || 0), 0);
-  return `<section class="card vault">
-    <div class="sec-h"><h2>대표 자료실 <span class="sub">대표님만 보는 보관함 · ${all.length}개${total ? ` · ${vSize(total)}` : ""}</span></h2>
-      <div class="vault-act"><button type="button" class="btn btn-primary btn-sm" data-act="vault-pick">파일 올리기</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-act="vault-link">링크</button><button type="button" class="btn btn-ghost btn-sm" data-act="vault-note">메모</button></div></div>
-    <div class="vault-bar"><input class="inp" id="vaultQ" placeholder="찾기 (이름 · 메모 · 폴더)" value="${esc(state.vaultQ || "")}" data-fk="vaultQ">
-      <div class="seg2">${["", ...vFolders()].map(f => `<button type="button" data-act="vault-folder" data-f="${esc(f)}" aria-pressed="${fd === f}">${f ? esc(f) : "전체"}</button>`).join("")}</div></div>
-    <div class="vault-drop" id="vaultDrop">여기에 파일을 끌어다 놓아도 올라가요 (여러 개 · 한 개 500MB까지)</div>
-    ${L.length ? `<ul class="vault-list">${L.map(v => `<li>
-        <span class="vi" aria-hidden="true">${vIcon(v)}</span>
-        <div class="vt">${v.kind === "note" ? `<b>${esc(v.title || "메모")}</b>` : `<a href="${esc(v.kind === "link" ? v.url : (DB.fileUrl(v.file) || "#"))}" target="_blank" rel="noopener"><b>${esc(v.title || v.file?.name || v.url)}</b></a>`}
-          ${v.pin ? `<span class="tagk">고정</span>` : ""}${v.folder ? `<span class="tagk">${esc(v.folder)}</span>` : ""}
-          ${v.note ? `<p class="vn">${esc(v.note)}</p>` : ""}
-          <small>${v.kind === "file" ? `${esc(v.file?.name || "")} · ${vSize(v.file?.size)} · ` : v.kind === "link" ? `${esc(String(v.url || "").replace(/^https?:\/\//, "").slice(0, 60))} · ` : ""}${v.at ? new Date(v.at).toLocaleDateString("ko-KR") : ""}</small></div>
-        <div class="va">${v.kind === "file" && DB.fileUrl(v.file) ? `<a class="btn btn-ghost btn-sm" href="${esc(DB.fileUrl(v.file))}" download="${esc(v.file?.name || "")}" target="_blank" rel="noopener">받기</a>` : ""}
-          <button type="button" class="btn btn-ghost btn-sm" data-act="vault-edit" data-id="${esc(v.id)}">수정</button></div></li>`).join("")}</ul>`
-      : `<p class="empty">${all.length ? "찾는 항목이 없어요." : "아직 비어 있어요. 파일·링크·메모를 넣어 두세요."}</p>`}
-    <input type="file" id="vaultPick" multiple hidden>
-  </section>`;
+  const li = (id, label, n, extra = "") => `<li ${extra}><button type="button" data-act="vault-folder" data-f="${esc(id)}" aria-pressed="${fd === id}"><span>${esc(label)}</span><b>${n}</b></button>`;
+  return `<div class="files vault">
+    <aside class="card fold">
+      <div class="card-h"><h2>대표 자료실</h2><button type="button" class="icon-btn" data-act="vfold-new">폴더 추가</button></div>
+      ${fl.length > 1 ? `<p class="fold-tip">⠿ 를 끌어 순서를 바꾸고, 수정에서 '위 폴더'를 고르면 작은 폴더가 돼요.</p>` : ""}
+      <ul class="folders" id="vaultFolds">
+        ${li("all", "전체", all.length)}</li>
+        ${fl.map(f => `${li(f.id, f.name, all.filter(v => vIn(v, f.id)).length, `class="can-edit ${f.depth ? "sub" : ""}" data-vfold="${esc(f.id)}" draggable="true"`)}
+          <span class="fold-drag" aria-hidden="true" title="끌어서 순서 바꾸기">⠿</span><button type="button" class="fold-ed" data-act="vfold-edit" data-id="${esc(f.id)}" aria-label="${esc(f.name)} 폴더 수정">수정</button></li>`).join("")}
+        ${loose.length ? li("_none", "폴더 없음", loose.length) + "</li>" : ""}
+      </ul>
+      <p class="fold-note">대표님만 보는 보관함 · ${all.length}개${total ? ` · ${vSize(total)}` : ""}</p>
+      <div class="drop vault-drop" id="vaultDrop" data-act="vault-pick">파일을 끌어다 놓거나 눌러서 올려요. 여러 개도 한 번에 돼요.<small>한 개 500MB까지 · 지금 고른 폴더에 들어가요</small></div>
+    </aside>
+    <section class="card flist">
+      <div class="card-h">
+        <h2>${esc(q ? "검색" : fd === "all" ? "전체" : fd === "_none" ? "폴더 없음" : vfName(fd))}<span class="sub">${canSort ? "⠿ 를 끌어 순서를 바꿔요" : fd === "all" && !q ? "폴더를 고르면 순서를 바꿀 수 있어요" : ""}</span></h2>
+        <label class="fsearch"><input type="search" id="vaultQ" placeholder="찾기 (이름 · 메모 · 폴더)" value="${esc(state.vaultQ || "")}" data-fk="vaultQ" aria-label="대표 자료실 찾기"></label>
+        <div class="vault-act"><button type="button" class="btn btn-primary btn-sm" data-act="vault-pick">파일 올리기</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="vault-link">링크</button><button type="button" class="btn btn-ghost btn-sm" data-act="vault-note">메모</button></div>
+      </div>
+      ${L.length ? `<ul class="vault-list" id="vaultItems">${L.map(v => `<li data-vitem="${esc(v.id)}" ${canSort ? 'draggable="true"' : ""}>
+          ${canSort ? `<span class="fold-drag vdrag" aria-hidden="true" title="끌어서 순서 바꾸기">⠿</span>` : ""}
+          <span class="vi" aria-hidden="true">${vIcon(v)}</span>
+          <div class="vt">${v.kind === "note" ? `<b>${esc(v.title || "메모")}</b>` : `<a href="${esc(v.kind === "link" ? v.url : (DB.fileUrl(v.file) || "#"))}" target="_blank" rel="noopener"><b>${esc(v.title || v.file?.name || v.url)}</b></a>`}
+            ${v.pin ? `<span class="tagk">고정</span>` : ""}${fd === "all" || q ? (vKnown(v) ? `<span class="tagk">${esc(vfName(v.folderId))}</span>` : "") : ""}
+            ${v.note ? `<p class="vn">${esc(v.note)}</p>` : ""}
+            <small>${v.kind === "file" ? `${esc(v.file?.name || "")} · ${vSize(v.file?.size)} · ` : v.kind === "link" ? `${esc(String(v.url || "").replace(/^https?:\/\//, "").slice(0, 60))} · ` : ""}${v.at ? new Date(v.at).toLocaleDateString("ko-KR") : ""}</small></div>
+          <div class="va">${v.kind === "file" && DB.fileUrl(v.file) ? `<a class="btn btn-ghost btn-sm" href="${esc(DB.fileUrl(v.file))}" download="${esc(v.file?.name || "")}" target="_blank" rel="noopener">받기</a>` : ""}
+            <button type="button" class="btn btn-ghost btn-sm" data-act="vault-edit" data-id="${esc(v.id)}">수정</button></div></li>`).join("")}</ul>`
+        : `<p class="empty">${all.length ? (q ? "찾는 항목이 없어요." : "이 폴더는 비어 있어요.") : "아직 비어 있어요. 폴더를 만들고 파일·링크·메모를 넣어 두세요."}</p>`}
+      <input type="file" id="vaultPick" multiple hidden>
+    </section>
+  </div>`;
 }
-async function vaultUpload(files, folder = ""){
+const vCurFolder = () => { const f = state.vaultF; return f && f !== "all" && f !== "_none" ? f : ""; };
+async function vaultUpload(files, folderId = vCurFolder()){
   files = files.filter(f => { if (f.size > VAULT_MAX) { toast(`${f.name}은(는) 500MB가 넘어서 못 올려요.`); return false; } return true; });
   let n = 0;
   for (const f of files) {
@@ -5090,28 +5137,85 @@ async function vaultUpload(files, folder = ""){
         await S.uploadBytes(ref, f, { contentType: f.type || "application/octet-stream" });
         file = { path, url: await S.getDownloadURL(ref), size: f.size, name: f.name, type: f.type || "" };
       }
-      await DB.addWithId("vault", id, { kind:"file", title: f.name.replace(/\.[^.]+$/, ""), folder, note:"", file, pin:false });
+      await DB.addWithId("vault", id, { kind:"file", title: f.name.replace(/\.[^.]+$/, ""), folderId, note:"", file, pin:false });
       n++;
     } catch (e) { console.error(e); toast(`못 올렸어요: ${f.name} (${e.code || e.message})`); return; }
   }
   if (n) toast(`${n}개 올렸어요.`);
 }
+const vFolderOpts = () => [["", "폴더 없음"], ...vfList().map(f => [f.id, (f.depth ? "　└ " : "") + f.name])];
 function vaultForm(v, kind){
   kind = v?.kind || kind;
-  const folders = vFolders();
   openForm({ title: v ? "자료 수정" : kind === "link" ? "링크 넣기" : "메모 넣기",
-    fields: `${fText(kind === "file" ? "이름" : "제목", "title", v?.title || "", kind === "note" ? "" : "")}
+    fields: `${fText(kind === "file" ? "이름" : "제목", "title", v?.title || "")}
       ${kind === "link" ? fText("주소", "url", v?.url || "", `placeholder="https://" required`) : ""}
-      ${fText("폴더 (같은 이름끼리 묶여요)", "folder", v?.folder || state.vaultF || "", `list="vaultFolders" placeholder="예: 세금, 계약서, 아이디어"`)}<datalist id="vaultFolders">${folders.map(f => `<option value="${esc(f)}">`).join("")}</datalist>
+      ${fSelect("폴더", "folderId", vFolderOpts(), v ? (vKnown(v) ? v.folderId : "") : vCurFolder())}
       ${fArea(kind === "note" ? "내용" : "메모", "note", v?.note || "", `rows="${kind === "note" ? 8 : 3}"`)}
       <label class="chk"><input type="checkbox" name="pin" ${v?.pin ? "checked" : ""}> 맨 위에 고정</label>`,
     onSave: async form => {
-      const d = { title: val(form, "title"), folder: val(form, "folder"), note: form.elements.note.value.trim(), pin: form.elements.pin.checked };
+      const d = { title: val(form, "title"), folderId: val(form, "folderId"), note: form.elements.note.value.trim(), pin: form.elements.pin.checked };
       if (kind === "link") { d.url = val(form, "url"); if (!/^https?:\/\//i.test(d.url)) return formErr("주소는 http:// 또는 https:// 로 시작해야 해요."); }
       if (kind === "note" && !d.title && !d.note) return formErr("제목이나 내용을 적어 주세요.");
+      if (v && (v.folderId || "") !== d.folderId) d.order = null;   // 다른 폴더로 옮기면 그 폴더 맨 위로
       if (v) await DB.update("vault", v.id, d); else await DB.add("vault", { kind, ...d });
     },
     onDelete: v ? async () => { if (v.file?.path) await DB.dropFiles([v.file]); await DB.remove("vault", v.id); toast("지웠어요."); } : null });
+}
+function vaultFolderForm(f){
+  const fl = vfList(), kids = f ? vfKids(f.id) : [], tops = fl.filter(x => x.depth === 0 && x.id !== f?.id);
+  const n = f ? (state.vault || []).filter(v => v.folderId === f.id).length : 0;
+  openForm({ title: f ? "폴더 수정" : "폴더 추가",
+    fields: `${fText("폴더 이름", "name", f?.name || "", 'required maxlength="30" placeholder="예: 세금, 계약서, 아이디어"')}
+      ${kids.length ? `<p class="hint">작은 폴더 ${kids.length}개가 들어 있는 큰 폴더예요.</p>` : fSelect("위 폴더 <small>고르면 그 아래 작은 폴더가 돼요</small>", "parent", [["", "없음 (큰 폴더)"], ...tops.map(x => [x.id, x.name])], f?.parent || "")}
+      ${f ? `<p class="hint">이 폴더에 ${n}개가 있어요.${n ? " 폴더를 지우면 안의 자료는 지워지지 않고 '폴더 없음'으로 옮겨져요." : ""}${kids.length ? " 작은 폴더는 큰 폴더로 올라가요." : ""}</p>` : ""}`,
+    saveLabel: f ? "저장" : "폴더 추가",
+    async onSave(form){
+      const name = val(form, "name"), parent = form.elements.parent ? val(form, "parent") : "";
+      if (!name) return formErr("폴더 이름을 넣어 주세요.");
+      if (fl.some(x => x.name === name && x.id !== f?.id && (x.parent || "") === parent)) return formErr("같은 자리에 같은 이름의 폴더가 있어요.");
+      const last = Math.max(0, ...(state.vaultFolders || []).filter(x => (x.parent || "") === parent).map(x => x.order || 0)) + 1;
+      if (f) await DB.update("vaultFolders", f.id, { name, parent, ...((f.parent || "") !== parent ? { order: last } : {}) });
+      else await DB.add("vaultFolders", { name, parent, order: last });
+    },
+    onDelete: f && (async () => {
+      for (const v of (state.vault || []).filter(v => v.folderId === f.id)) await DB.update("vault", v.id, { folderId:"" });
+      for (const k of kids) await DB.update("vaultFolders", k, { parent:"" });
+      await DB.remove("vaultFolders", f.id); if (state.vaultF === f.id) state.vaultF = "all"; toast("폴더를 지웠어요.");
+    }), deleteLabel: "폴더 삭제" });
+  if (f) dlgCtx.deleteMsg = `'${f.name}' 폴더를 지울까요?${n ? ` 안의 ${n}개는 '폴더 없음'으로 옮겨져요.` : ""}`;
+}
+// 끌어서 순서 바꾸기: 폴더(공용 자료실과 같은 방식)와 폴더 안 자료
+function vaultDragInit(){
+  const fu = $("vaultFolds");
+  if (fu && !fu.dataset.dnd) { fu.dataset.dnd = "1"; let dragId = null;
+    fu.addEventListener("dragstart", e => { const li = e.target.closest("[data-vfold]"); if (!li) return; dragId = li.dataset.vfold; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); li.classList.add("dragging"); });
+    fu.addEventListener("dragend", () => { dragId = null; fu.querySelectorAll(".dragging,.drop-before").forEach(x => x.classList.remove("dragging", "drop-before")); });
+    fu.addEventListener("dragover", e => { if (!dragId) return; const li = e.target.closest("[data-vfold]"); if (!li || li.dataset.vfold === dragId) return; e.preventDefault(); fu.querySelectorAll(".drop-before").forEach(x => x.classList.remove("drop-before")); li.classList.add("drop-before"); });
+    fu.addEventListener("drop", async e => {
+      const li = e.target.closest("[data-vfold]"); if (!dragId || !li) return; e.preventDefault(); e.stopPropagation();
+      const F = state.vaultFolders, d = F.find(x => x.id === dragId), t = F.find(x => x.id === li.dataset.vfold); if (!d || !t || d.id === t.id) return;
+      const hasKids = vfKids(d.id).length > 0;
+      const parent = hasKids || !d.parent ? (t.parent && !hasKids && d.parent ? t.parent : "") : (t.parent || "");
+      const tgt = parent === "" && t.parent ? F.find(x => x.id === t.parent) : t;
+      const sibs = vfList().filter(x => (x.parent || "") === parent && x.id !== d.id).map(x => x.id);
+      const at = sibs.indexOf(tgt.id); sibs.splice(at < 0 ? sibs.length : at, 0, d.id);
+      try { for (const [i, id] of sibs.entries()) { const f = F.find(x => x.id === id), p = {}; if ((f.order ?? -1) !== i + 1) p.order = i + 1; if ((f.parent || "") !== parent) p.parent = parent; if (Object.keys(p).length) await DB.update("vaultFolders", id, p); } toast("순서를 바꿨어요."); }
+      catch (err) { toast("순서를 바꾸지 못했어요. (" + (err.code || err.message) + ")"); }
+    });
+  }
+  const iu = $("vaultItems");
+  if (iu && !iu.dataset.dnd) { iu.dataset.dnd = "1"; let dragId = null;
+    iu.addEventListener("dragstart", e => { const li = e.target.closest("[data-vitem][draggable]"); if (!li) return; dragId = li.dataset.vitem; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); li.classList.add("dragging"); });
+    iu.addEventListener("dragend", () => { dragId = null; iu.querySelectorAll(".dragging,.drop-before").forEach(x => x.classList.remove("dragging", "drop-before")); });
+    iu.addEventListener("dragover", e => { if (!dragId) return; const li = e.target.closest("[data-vitem]"); if (!li || li.dataset.vitem === dragId) return; e.preventDefault(); e.stopPropagation(); iu.querySelectorAll(".drop-before").forEach(x => x.classList.remove("drop-before")); li.classList.add("drop-before"); });
+    iu.addEventListener("drop", async e => {
+      const li = e.target.closest("[data-vitem]"); if (!dragId || !li) return; e.preventDefault(); e.stopPropagation();
+      const ids = [...iu.querySelectorAll("[data-vitem]")].map(x => x.dataset.vitem).filter(id => id !== dragId);
+      const at = ids.indexOf(li.dataset.vitem); ids.splice(at < 0 ? ids.length : at, 0, dragId);
+      try { for (const [i, id] of ids.entries()) { const v = state.vault.find(x => x.id === id); if (v && v.order !== i + 1) await DB.update("vault", id, { order: i + 1 }); } toast("순서를 바꿨어요."); }
+      catch (err) { toast("순서를 바꾸지 못했어요. (" + (err.code || err.message) + ")"); }
+    });
+  }
 }
 
 /* ========= 입력 폼 ========= */
