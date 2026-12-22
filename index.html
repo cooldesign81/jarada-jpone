@@ -7030,7 +7030,7 @@ const incDist = (base, ym) => { const d = (new Date(base) - new Date(incLastDay(
 function incMonths(inc){
   if (!inc) return {};
   if (inc.m) return inc.m;
-  return Object.fromEntries((inc.months || []).map(ym => [ym, { base: inc.base, totals: inc.totals?.[ym] || {}, members: inc.members?.[ym], rows: inc.rows || [] }]));
+  return Object.fromEntries((inc.months || []).map(ym => [ym, { base: inc.base || "", totals: inc.totals?.[ym] || {}, members: inc.members?.[ym] || null, rows: inc.rows || [] }]));
 }
 function incMerge(oldInc, neu){
   const m = { ...incMonths(oldInc) }, kept = [], took = [];
@@ -7039,7 +7039,8 @@ function incMerge(oldInc, neu){
     if (o && o.base && !o.manual && incDist(o.base, ym) < incDist(x.base, ym)) kept.push(ym); else { m[ym] = x; took.push(ym); }
   }
   Object.keys(m).sort().slice(0, -13).forEach(k => delete m[k]);   // 13개월까지 보관
-  return { inc: { v:2, base: [oldInc?.base || "", neu.base].sort().at(-1), m }, kept, took };
+  // Firestore는 undefined 값을 받지 않아서(invalid-argument) 저장 전에 걸러 냄
+  return { inc: JSON.parse(JSON.stringify({ v:2, base: [oldInc?.base || "", neu.base].sort().at(-1), m })), kept, took };
 }
 const incClosed = (b, d) => holidayOn(d) || state.events.some(e => (e.kind === "hol" || e.kind === "off") && (e.branch === "all" || e.branch === b) && occurs(e, d));
 const wdOf = d => WD[new Date(d + "T00:00:00").getDay()];
